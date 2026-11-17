@@ -44,6 +44,30 @@ public class GameDatabase : ScriptableObject
     public GameObject rock;
     public GameObject orbitYuzu;
 
+    // Kumpulan prop cover untuk PCG, satu set per ruangan (indeks = roomNumber).
+    [System.Serializable]
+    public class PropSet
+    {
+        public string theme;
+        public GameObject[] props;
+        public int[] weights;
+
+        public int Weight(int i)
+        {
+            return weights != null && i < weights.Length ? Mathf.Max(0, weights[i]) : 1;
+        }
+    }
+
+    [Header("PCG")]
+    public PropSet[] pcgPropSets;
+
+    public PropSet GetPropSet(int roomNumber)
+    {
+        if (pcgPropSets == null || roomNumber < 0 || roomNumber >= pcgPropSets.Length)
+            return null;
+        return pcgPropSets[roomNumber];
+    }
+
     [Header("Pickups")]
     public GameObject xpGem;
     public GameObject yuzuHeal;

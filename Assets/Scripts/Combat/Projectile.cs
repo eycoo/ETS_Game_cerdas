@@ -59,6 +59,8 @@ public class Projectile : MonoBehaviour
         launched = true;
         if (owner == Team.Enemy && !EnemyActive.Contains(this))
             EnemyActive.Add(this);
+        if (owner == Team.Player)
+            AIDirector.ReportShot(); // metrik accuracy DDA
         baseScale = transform.localScale;
         transform.rotation = Quaternion.LookRotation(direction);
         if (crit)
@@ -129,6 +131,8 @@ public class Projectile : MonoBehaviour
             info.crit = crit;
             info.burnLevel = burn;
             e.TakeDamage(info);
+            if (hits.Count == 0)
+                AIDirector.ReportShotHit();
             hits.Add(e);
 
             if (pierce > 0)

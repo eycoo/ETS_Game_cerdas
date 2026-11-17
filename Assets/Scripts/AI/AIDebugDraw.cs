@@ -2,7 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // "AI Vision" (tombol V): menggambar isi kepala AI langsung di arena, misalnya jalur A*,
-// grid obstacle, tetangga flocking, radius deteksi, dan arah serangan.
+// grid obstacle, tetangga flocking, vision cone, posisi terakhir yang diingat, suara,
+// shared alert, dan arah serangan.
 // Garis dibangun sebagai mesh quad datar setiap frame, jadi aman dipakai di URP.
 public class AIDebugDraw : MonoBehaviour
 {
@@ -102,8 +103,14 @@ public class AIDebugDraw : MonoBehaviour
         {
             EnemyBase e = EnemyBase.Active[i];
             if (e != null && e.IsAlive)
+            {
+                e.DrawPerceptionDebug();
                 e.DrawAIDebug();
+            }
         }
+        Noise.DrawDebug();
+        if (gm.CurrentRoom != null)
+            RoomGenerator.DrawDebug(gm.CurrentRoom);
 
         AutoPilot pilot = gm.Player != null ? gm.Player.GetComponent<AutoPilot>() : null;
         if (pilot != null && pilot.enabled)

@@ -67,6 +67,8 @@ public class GameManager : MonoBehaviour
     {
         I = this;
         Time.timeScale = 1f;
+        RoomGenerator.BeginRun();
+        AIDirector.Ensure();
 
         Physics.IgnoreLayerCollision(Layers.Player, Layers.Enemy, true);
         for (int layer = 0; layer < 32; layer++)
@@ -88,8 +90,48 @@ public class GameManager : MonoBehaviour
         GameUI.Ensure();
         WorldUI.Ensure();
         AIDebugDraw.Ensure();
+        DirectorHUD.Ensure();
         AudioManager.Music(MusicTrack.Dungeon);
+
+        // Dibuka dari tombol AI TEST LAB di menu: jalankan uji AI otomatis, bukan permainan biasa.
+        if (AITestLab.Requested)
+        {
+            AITestLab.Requested = false;
+            State = GameState.Playing;
+            GameUI.I.FadeIn(0.6f);
+            gameObject.AddComponent<AITestLab>();
+            return;
+        }
+        GenerateNextLayout(null);
         StartCoroutine(IntroRoutine());
+    }
+
+    // PCG: layout ruangan berikutnya digenerate saat ruangan sebelumnya selesai, sehingga
+    // jumlah cover memakai difficulty terbaru dari AI Director (DDA -> PCG parameter).
+    private void GenerateNextLayout(RoomController cleared)
+    {
+        if (!GameSettings.ProceduralRooms || rooms == null)
+            return;
+        int next = cleared != null ? cleared.roomNumber + 1 : 1;
+        foreach (RoomController room in rooms)
+        {
+            if (room != null && room.roomNumber == next && room.UsesPCG && room.State == RoomController.RoomState.Waiting)
+            {
+                RoomGenerator.GenerateLayout(room, AIDirector.I != null ? AIDirector.I.CoverCount : 6);
+                return;
+            }
+        }
+    }
+
+    public void SetGodMode(bool on)
+    {
+        GodMode = on;
+    }
+
+    public void SetAIVision(bool on)
+    {
+        if (AIVision != on)
+            ToggleAIVision();
     }
 
     private IEnumerator IntroRoutine()
@@ -100,7 +142,7 @@ public class GameManager : MonoBehaviour
         GameUI.I.ShowBanner("CAPY CONQUEST", "The Golem King stole the Golden Yuzu. Take it back!", new Color(1f, 0.72f, 0.25f), 3.4f);
         State = GameState.Playing;
         yield return new WaitForSecondsRealtime(1.0f);
-        GameUI.I.ShowHint("<b>WASD</b> move   <b>Stand still</b> auto-attack   <b>SPACE</b> dash   <b>V</b> AI Vision   <b>ESC</b> pause", 9f);
+        GameUI.I.ShowHint("<b>WASD</b> move   <b>Stand still</b> auto-attack   <b>SPACE</b> dash   <b>V</b> AI Vision + Director   <b>ESC</b> pause", 9f);
     }
 
     private void Update()
@@ -242,11 +284,13 @@ public class GameManager : MonoBehaviour
     public void OnRoomCleared(RoomController room)
     {
         Stats.roomsCleared++;
+        GenerateNextLayout(room);
     }
 
     public void OnEnemyKilled(EnemyBase enemy)
     {
         Stats.kills++;
+        AIDirector.ReportKill();
         if (player != null && player.Stats.HealOnKill > 0)
             player.Health.Heal(player.Stats.HealOnKill, false);
     }
@@ -341,6 +385,15 @@ public class GameManager : MonoBehaviour
         {
             GodMode = !GodMode;
             GameUI.I.ShowToast(GodMode ? "GOD MODE ON" : "GOD MODE OFF", new Color(1f, 0.85f, 0.3f));
+        }
+
+        if (CapyInput.KeyPressed(Key.F7) && AIDirector.I != null)
+        {
+            // Demo: bandingkan DDA (adaptive) dengan difficulty statis.
+            bool on = !AIDirector.I.Adaptive;
+            AIDirector.I.SetAdaptive(on);
+            GameSettings.AdaptiveDifficulty = on;
+            GameUI.I.ShowToast(on ? "DDA ON (AI Director)" : "DDA OFF (static difficulty)", new Color(1f, 0.78f, 0.35f));
         }
 
         if (State != GameState.Playing)

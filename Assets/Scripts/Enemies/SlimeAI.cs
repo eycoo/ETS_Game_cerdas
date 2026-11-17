@@ -1,8 +1,11 @@
 using UnityEngine;
 
-// SLIME — teknik AI: STEERING BEHAVIOR (Seek + Separation + Wander).
+// SLIME — teknik AI: STEERING BEHAVIOR (Seek + Separation + Wander) + PERCEPTION.
 // Slime melompat-lompat. Setiap kali akan melompat, arah lompatan dihitung dari gabungan
 // tiga gaya steering: Seek ke Capy, Separation dari slime lain, dan sedikit Wander.
+// Slime tidak punya mata: ia merasakan Capy di sekelilingnya (360 derajat, jarak pendek)
+// dan mendengar suara. Seek menuju Capy jika terasa, atau ke posisi terakhir yang diingat;
+// jika belum tahu apa-apa, slime hanya Wander.
 // Slime besar membelah jadi dua slime kecil saat mati.
 public class SlimeAI : EnemyBase
 {
@@ -33,8 +36,18 @@ public class SlimeAI : EnemyBase
     private Vector3 lastWander;
 
     public override string AITechnique => "STEERING";
-    public override string AIState => state.ToString().ToUpper() + "  seek+separate";
+    public override string AIState => state.ToString().ToUpper() + (Perception.HasMemory ? "  seek+separate" : "  wander");
     public override Color AIColor => new Color(0.55f, 1f, 0.45f);
+
+    protected override bool UsesPerception => true;
+
+    protected override void ConfigurePerception(Perception p)
+    {
+        p.viewDistance = 7f;
+        p.viewAngle = 360f;
+        p.closeSense = 7f;
+        p.memoryDuration = 3f;
+    }
 
     protected override void Awake()
     {
@@ -42,6 +55,11 @@ public class SlimeAI : EnemyBase
         if (body == null)
             body = visualRoot.Find("Body");
         wanderAngle = Random.Range(0f, Mathf.PI * 2f);
+    }
+
+    protected override void OnAIProfile(float cooldownMultiplier)
+    {
+        hopInterval *= cooldownMultiplier;
     }
 
     protected override void OnSpawned()
@@ -113,13 +131,16 @@ public class SlimeAI : EnemyBase
     private Vector3 ComputeSteering()
     {
         Vector3 pos = transform.position;
-        lastSeek = Steering.Seek(pos, Player.transform.position, 1f);
+        bool aware = Perception.HasMemory;
+        lastSeek = aware ? Steering.Seek(pos, TargetPosition, 1f) : Vector3.zero;
         lastSeparation = Steering.Separation(this, 1.3f, Active);
         lastWander = Steering.Wander(ref wanderAngle, Forward, 6f, 0.5f);
-        Vector3 sum = lastSeek * seekWeight + lastSeparation * separationWeight + lastWander * wanderWeight;
+        // Belum tahu Capy: Wander lebih dominan dan lompatan lebih pelan.
+        float wander = aware ? wanderWeight : 1f;
+        Vector3 sum = lastSeek * seekWeight + lastSeparation * separationWeight + lastWander * wander + Steering.AvoidWalls(pos, Forward, 1.5f);
         if (sum.sqrMagnitude < 0.001f)
-            sum = lastSeek;
-        return sum.normalized;
+            sum = aware ? lastSeek : Forward;
+        return aware ? sum.normalized : sum.normalized * 0.5f;
     }
 
     protected override void IdleAnimation(float dt)

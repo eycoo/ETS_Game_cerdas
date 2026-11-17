@@ -37,11 +37,15 @@ public class AutoPilot : MonoBehaviour
     // Mode uji "mirip manusia": keputusan hanya tiap 0,3 detik, tanpa dash,
     // dan proyektil baru diperhatikan dari jarak dekat. Dipakai untuk memperkirakan kesulitan.
     public static bool HumanLike;
+    // EAS: profil "pemula" untuk menguji DDA (reaksi 0,55 detik, proyektil baru terlihat
+    // dari jarak 2,2 unit, dan lebih ragu berhenti untuk menyerang). Mengaktifkan HumanLike juga.
+    public static bool Novice;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
         HumanLike = false;
+        Novice = false;
     }
 
     public string Mode { get; private set; } = "";
@@ -95,7 +99,7 @@ public class AutoPilot : MonoBehaviour
                 CapyInput.MoveOverride = lastDecision;
                 return;
             }
-            decisionTimer = 0.3f;
+            decisionTimer = Novice ? 0.55f : 0.3f;
         }
 
         Vector3 pos = player.transform.position;
@@ -134,7 +138,7 @@ public class AutoPilot : MonoBehaviour
         }
 
         // Pilihan diam: menyerang. Lebih menarik jika ada musuh dan posisi sekarang aman.
-        stayScore = enemies ? 1.2f - hereDanger * 1.2f + KeepRangeBonus(pos) : -10f;
+        stayScore = enemies ? 1.2f - hereDanger * 1.2f + KeepRangeBonus(pos) - (Novice ? 0.6f : 0f) : -10f;
         if (!enemies && !hasObjective)
             stayScore = 0f;
 
@@ -191,7 +195,7 @@ public class AutoPilot : MonoBehaviour
         {
             if (pr == null)
                 continue;
-            if (HumanLike && CapyMath.FlatDistance(pr.transform.position, player.transform.position) > 4f)
+            if (HumanLike && CapyMath.FlatDistance(pr.transform.position, player.transform.position) > (Novice ? 2.2f : 4f))
                 continue;
             Vector3 a = pr.transform.position.Flat();
             Vector3 b = a + pr.Direction * pr.Speed * 0.7f;

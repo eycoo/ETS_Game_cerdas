@@ -123,6 +123,7 @@ public class PlayerController : MonoBehaviour
         dashHits.Clear();
         Visual.OnDash();
         AudioManager.Sfx("dash", 0.8f);
+        Noise.Emit(transform.position, Noise.DashRadius);
     }
 
     private void DashDamage()

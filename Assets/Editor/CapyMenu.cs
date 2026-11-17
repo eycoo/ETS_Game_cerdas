@@ -54,6 +54,19 @@ public static class CapyMenu
         Debug.Log("[CapyBuilder] Build result: " + report.summary.result + ", size " + (report.summary.totalSize / (1024 * 1024)) + " MB, errors " + report.summary.totalErrors);
     }
 
+    // Membuka scene game lalu masuk Play Mode langsung ke AI Test Lab (uji AI otomatis).
+    [MenuItem("Capy Conquest/4. Run AI Test Lab")]
+    public static void RunAITestLab()
+    {
+        if (EditorApplication.isPlaying)
+            return;
+        if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene(CapySceneBuilder.GameScenePath);
+        SessionState.SetBool(AITestLab.EditorRequestKey, true);
+        EditorApplication.isPlaying = true;
+    }
+
     public static GameDatabase GenerateArt()
     {
         GameDatabase db = CapyPrefabBuilder.LoadOrCreateDatabase();

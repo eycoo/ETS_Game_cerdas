@@ -230,6 +230,65 @@ public class NavGrid
         return true;
     }
 
+    // ------------------------------------------------------------ BFS (validasi PCG, materi P10)
+
+    public int CellIndex(Vector3 p)
+    {
+        int x, y;
+        WorldToCell(p, out x, out y);
+        return y * Width + x;
+    }
+
+    public int WalkableCount
+    {
+        get
+        {
+            int n = 0;
+            for (int i = 0; i < walkable.Length; i++)
+                if (walkable[i]) n++;
+            return n;
+        }
+    }
+
+    // Flood fill 4 arah dari titik start. visited[i] = true untuk setiap sel yang terjangkau.
+    // Mengembalikan jumlah sel terjangkau (0 jika start tidak bisa dilewati).
+    public int FloodFill(Vector3 start, bool[] visited)
+    {
+        System.Array.Clear(visited, 0, visited.Length);
+        int sx, sy;
+        WorldToCell(start, out sx, out sy);
+        if (!NearestWalkable(ref sx, ref sy, 4))
+            return 0;
+
+        Queue<int> queue = new Queue<int>();
+        int s = sy * Width + sx;
+        visited[s] = true;
+        queue.Enqueue(s);
+        int count = 0;
+        while (queue.Count > 0)
+        {
+            int cur = queue.Dequeue();
+            count++;
+            int cx = cur % Width;
+            int cy = cur / Width;
+            for (int k = 0; k < 4; k++)
+            {
+                int nx = cx + DX[k];
+                int ny = cy + DY[k];
+                if (!IsWalkable(nx, ny))
+                    continue;
+                int n = ny * Width + nx;
+                if (visited[n])
+                    continue;
+                visited[n] = true;
+                queue.Enqueue(n);
+            }
+        }
+        return count;
+    }
+
+    public int CellCount => Width * Height;
+
     // Memilih sel bisa-dilewati dengan skor tertinggi dari sejumlah sampel acak.
     public bool BestPoint(System.Func<Vector3, float> score, int samples, out Vector3 best)
     {

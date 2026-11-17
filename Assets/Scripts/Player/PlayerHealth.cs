@@ -41,6 +41,7 @@ public class PlayerHealth : MonoBehaviour
         Current = Mathf.Max(0f, Current - dmg);
         if (GameManager.I != null)
             GameManager.I.Stats.damageTaken += dmg;
+        AIDirector.ReportDamage(dmg);
 
         invulnerableUntil = Time.time + hurtInvulnerability;
         player.AddKnockback(CapyMath.DirectionTo(sourcePosition, transform.position) * 8f);

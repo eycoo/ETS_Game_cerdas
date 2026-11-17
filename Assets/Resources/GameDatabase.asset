@@ -24,6 +24,38 @@ MonoBehaviour:
   arrow: {fileID: 3795700354063516953, guid: b3b26c3e43262f54ca2735fc022fa065, type: 3}
   rock: {fileID: 7298662056940984395, guid: 62ff492bc9eca0842a9aefbac94de429, type: 3}
   orbitYuzu: {fileID: 5275973980040382247, guid: 0659f06a95abbcc4b8eb92faf1983843, type: 3}
+  pcgPropSets:
+  - theme: 
+    props: []
+    weights: 
+  - theme: Garden
+    props:
+    - {fileID: 7312369778231967604, guid: 3df19243686b1f64eaf2125defc96e0d, type: 3}
+    - {fileID: 921488166852096786, guid: c3887127677b90741ac595e65748cf40, type: 3}
+    - {fileID: 713902811076952172, guid: 192d616c6d9432d4d87c5c7975c64789, type: 3}
+    weights: 2d0000001e00000019000000i
+  - theme: Barracks
+    props:
+    - {fileID: 6524889051969220337, guid: b99af53c39a18d747908516493c96b27, type: 3}
+    - {fileID: 547906429253345046, guid: 47c7e29ca33c0934bb9a90b1e7368da8, type: 3}
+    - {fileID: 3289971536353272042, guid: 374ac1045e2cf984ba48f8fac54d6cdb, type: 3}
+    - {fileID: 3197230073643455823, guid: 1e57011de0aa25e42895dae8699ef365, type: 3}
+    weights: 23000000140000001900000014000000i
+  - theme: Library
+    props:
+    - {fileID: 2801036507599049407, guid: 36d071513d56ffb4c8c5b10878b58807, type: 3}
+    - {fileID: 3102343495649579330, guid: 3e7e66f7e49c6ac4283e8460ee50748e, type: 3}
+    - {fileID: 1438795592096689185, guid: 599d30603f981d64c91241a80078d572, type: 3}
+    weights: 280000002300000019000000i
+  - theme: Cave
+    props:
+    - {fileID: 8940394547410219755, guid: df5caa2107c05fb46955f16de8033457, type: 3}
+    - {fileID: 921488166852096786, guid: c3887127677b90741ac595e65748cf40, type: 3}
+    - {fileID: 4928914738844173623, guid: 019228edd43622f4f81a843ffd61911a, type: 3}
+    weights: 2d0000002300000014000000i
+  - theme: 
+    props: []
+    weights: 
   xpGem: {fileID: 6774735404980974516, guid: dd59825c55225e94bb5a35dd0443461b, type: 3}
   yuzuHeal: {fileID: 7435277210260843352, guid: ed958d0916e46644884a8032bc1c5d73, type: 3}
   chest: {fileID: 696805974470000708, guid: f9b2259e2ecaf0b409046c69a9524051, type: 3}

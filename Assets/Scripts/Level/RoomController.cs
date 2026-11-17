@@ -42,6 +42,7 @@ public class RoomController : MonoBehaviour
     public Vector2 size = new Vector2(20f, 16f);
     public bool isBossRoom;
     public bool isSafeRoom;
+    public bool testRoom;
     public float healthMultiplier = 1f;
     public float damageMultiplier = 1f;
 
@@ -57,11 +58,17 @@ public class RoomController : MonoBehaviour
     public Wave[] waves;
     public RoomReward reward;
 
+    // Jika true, ruangan selesai setelah gelombang yang sedang berjalan (dipakai demo/video).
+    public bool skipRemainingWaves;
+
     public RoomState State { get; private set; } = RoomState.Waiting;
     public NavGrid Grid { get; private set; }
     public int AliveCount => alive.Count;
     public int WaveIndex { get; private set; }
-    public int WaveCount => waves != null ? waves.Length : 0;
+    public int WaveCount => usePCG ? RoomGenerator.WaveCountFor(this) : (waves != null ? waves.Length : 0);
+    // EAS: gelombang, cover, dan titik spawn digenerate (PCG) dengan parameter dari AI Director (DDA).
+    public bool UsesPCG => usePCG;
+    private bool usePCG;
     public Vector3 EntryPoint => transform.position + new Vector3(0f, 0f, -size.y * 0.5f + 1.2f);
 
     private readonly List<EnemyBase> alive = new List<EnemyBase>();
@@ -72,6 +79,7 @@ public class RoomController : MonoBehaviour
     private void Awake()
     {
         Grid = new NavGrid(transform.position, size, 0.5f);
+        usePCG = GameSettings.ProceduralRooms && RoomGenerator.HasPool(this);
         if (exitGuide != null)
             exitGuide.SetActive(false);
     }
@@ -113,7 +121,7 @@ public class RoomController : MonoBehaviour
         if (Contains(PlayerController.I.transform.position, 0f) && gm.CurrentRoom != this && State != RoomState.Waiting)
             gm.OnRoomEntered(this);
 
-        if (State != RoomState.Waiting || !gm.IsPlaying || isSafeRoom)
+        if (State != RoomState.Waiting || !gm.IsPlaying || isSafeRoom || testRoom)
             return;
 
         if (Contains(PlayerController.I.transform.position, 1.6f))
@@ -128,12 +136,22 @@ public class RoomController : MonoBehaviour
             entryDoor.Close();
         if (exitDoor != null)
             exitDoor.Close();
+        if (usePCG && !RoomGenerator.HasLayout(this))
+            RoomGenerator.GenerateLayout(this, AIDirector.I != null ? AIDirector.I.CoverCount : 6);
         Grid.Build(0.4f);
 
         if (isBossRoom)
             StartCoroutine(BossRoutine());
         else
             StartCoroutine(WaveRoutine());
+    }
+
+    // AI Test Lab: ruangan aktif dan grid A* dibangun, tanpa gelombang musuh.
+    public void ActivateForTest()
+    {
+        State = RoomState.Active;
+        GameManager.I.OnRoomEntered(this);
+        Grid.Build(0.4f);
     }
 
     private IEnumerator WaveRoutine()
@@ -149,12 +167,27 @@ public class RoomController : MonoBehaviour
                 yield return new WaitForSeconds(0.9f);
             }
 
-            yield return StartCoroutine(SpawnWave(waves[WaveIndex]));
+            Wave wave;
+            if (usePCG)
+            {
+                string summary;
+                wave = RoomGenerator.GenerateWave(this, WaveIndex, AIDirector.I != null ? AIDirector.I.WaveBudgetMultiplier : 1f, out summary);
+            }
+            else
+            {
+                wave = waves[WaveIndex];
+            }
+
+            yield return StartCoroutine(SpawnWave(wave));
             while (alive.Count > 0 || pendingSpawns > 0)
             {
                 alive.RemoveAll(e => e == null);
                 yield return null;
             }
+            if (AIDirector.I != null)
+                AIDirector.I.OnWaveCleared(this);
+            if (skipRemainingWaves)
+                break;
         }
 
         yield return new WaitForSeconds(0.35f);
@@ -170,14 +203,23 @@ public class RoomController : MonoBehaviour
                 types.Add(entry.type);
         }
 
-        List<Vector3> positions = new List<Vector3>();
-        foreach (EnemyType type in types)
+        List<Vector3> positions;
+        if (usePCG)
         {
-            Vector3 pos = PickSpawnPoint(positions);
-            positions.Add(pos);
+            positions = RoomGenerator.PickSpawnPoints(this, types.Count, WaveIndex, AIDirector.I != null ? AIDirector.I.MinSpawnDistance : 6f);
+        }
+        else
+        {
+            positions = new List<Vector3>();
+            foreach (EnemyType type in types)
+                positions.Add(PickSpawnPoint(positions));
+        }
+        foreach (Vector3 pos in positions)
+        {
             Telegraph.Spawn(pos, 0.95f, 0.75f, PortalColor);
             pendingSpawns++;
         }
+        AIDirector.ReportWaveSpawned(types.Count);
         AudioManager.Sfx("spawn", 0.55f);
 
         yield return new WaitForSeconds(0.75f);
@@ -245,6 +287,14 @@ public class RoomController : MonoBehaviour
         e.Room = this;
         float hp = (e.IsBoss ? 1f : healthMultiplier) * GameSettings.EnemyHealthMultiplier;
         float dmg = (e.IsBoss ? 1f : damageMultiplier) * GameSettings.EnemyDamageMultiplier;
+        AIDirector director = AIDirector.I;
+        if (director != null && !e.IsBoss)
+        {
+            // DDA -> stat musuh dan parameter Game AI (berlaku untuk musuh yang baru muncul).
+            hp *= director.EnemyHealthMultiplier;
+            dmg *= director.EnemyDamageMultiplier;
+            e.ApplyAIProfile(director.EnemySpeedMultiplier, director.AICooldownMultiplier, director.AIPerceptionMultiplier);
+        }
         e.ApplyRoomScaling(hp, dmg);
         if (!alive.Contains(e))
             alive.Add(e);

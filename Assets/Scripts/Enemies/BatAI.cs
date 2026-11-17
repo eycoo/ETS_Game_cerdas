@@ -66,6 +66,13 @@ public class BatAI : EnemyBase
         AllBats.Clear();
     }
 
+    protected override void OnAIProfile(float cooldownMultiplier)
+    {
+        swoopCooldownMin *= cooldownMultiplier;
+        swoopCooldownMax *= cooldownMultiplier;
+        swoopCooldown *= cooldownMultiplier;
+    }
+
     protected override void Awake()
     {
         base.Awake();

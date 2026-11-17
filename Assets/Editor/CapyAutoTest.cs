@@ -21,6 +21,8 @@ public static class CapyAutoTest
     private static readonly System.Collections.Generic.List<float> shotTimes = new System.Collections.Generic.List<float>();
     private static readonly System.Collections.Generic.List<string> shotNames = new System.Collections.Generic.List<string>();
     public static bool CaptureShots;
+    private static bool optHuman, optNovice, optDDA = true, optPCG = true, optAutoStop;
+    private static int optSeed;
 
     private static void Schedule(float gameTime, string name)
     {
@@ -36,9 +38,29 @@ public static class CapyAutoTest
     }
 
     // humanLike: AutoPilot bereaksi lambat dan tanpa dash. difficulty: 0 Easy, 1 Normal, 2 Hard.
+    // EAS: uji DDA/PCG. novice = profil pemula, dda/pcg = sistem aktif, seed 0 = acak,
+    // autoStop = keluar Play Mode otomatis setelah hasil dan tulis Temp/autotest.done.
+    public static void BeginEAS(float testSpeed, bool humanLike, bool novice, bool dda, bool pcg, int seed, bool autoStop)
+    {
+        optDDA = dda;
+        optPCG = pcg;
+        optSeed = seed;
+        optAutoStop = autoStop;
+        GameSettings.AdaptiveDifficulty = dda;
+        GameSettings.ProceduralRooms = pcg;
+        GameSettings.FixedSeed = seed;
+        if (File.Exists("Temp/autotest.done"))
+            File.Delete("Temp/autotest.done");
+        Begin(testSpeed, false, humanLike || novice, 1);
+        optNovice = novice;
+        File.AppendAllText(LogPath, "EAS novice " + novice + " dda " + dda + " pcg " + pcg + " seed " + seed + "\n");
+    }
+
     public static void Begin(float testSpeed, bool godMode, bool humanLike, int difficulty)
     {
         AutoPilot.HumanLike = humanLike;
+        optHuman = humanLike;
+        optNovice = false;
         GameSettings.Difficulty = difficulty;
         speed = testSpeed;
         god = godMode;
@@ -83,6 +105,8 @@ public static class CapyAutoTest
             AutoPilot pilot = p.GetComponent<AutoPilot>();
             if (pilot == null)
                 pilot = p.gameObject.AddComponent<AutoPilot>();
+            AutoPilot.HumanLike = optHuman;
+            AutoPilot.Novice = optNovice;
             pilot.enabled = true;
             GameManager.TestSpeed = speed;
             if (god && !gm.GodMode)
@@ -121,11 +145,28 @@ public static class CapyAutoTest
                 Write(string.Format("[t={0:0.0}] RESULT {1} kills={2} dmgTaken={3} lv={4} upgrades={5}", gm.Stats.time, gm.State, gm.Stats.kills, gm.Stats.damageTaken, p.Level.Level, ups));
                 if (gm.Boss != null)
                     Write("boss hp left " + gm.Boss.Health.ToString("0") + "/" + gm.Boss.MaxHealth);
+                if (AIDirector.I != null)
+                {
+                    Write("seed " + RoomGenerator.RunSeed + " dda " + AIDirector.I.Adaptive + " final difficulty " + AIDirector.I.Difficulty.ToString("0.00") + " evaluations " + AIDirector.I.History.Count);
+                    foreach (AIDirector.Evaluation ev in AIDirector.I.History)
+                        Write(string.Format("  EVAL t={0:0.0} r{1}w{2} H{3:0.00} K{4:0.00} D{5:0.00} A{6:0.00} S{7:0.00} {8:0.00}->{9:0.00} {10}", ev.time, ev.room, ev.wave + 1, ev.health, ev.kill, ev.damage, ev.accuracy, ev.skill, ev.before, ev.after, ev.reason));
+                    foreach (string l in RoomGenerator.Log)
+                        Write("  " + l);
+                }
                 finished = true;
                 shotTimes.Add(-1f);
                 shotNames.Add("result_" + gm.State);
             }
             lastState = gm.State;
+        }
+
+        if (finished && optAutoStop && Time.unscaledTime > resultTime + 2f)
+        {
+            File.WriteAllText("Temp/autotest.done", gm.State.ToString());
+            Stop();
+            GameManager.TestSpeed = 1f;
+            EditorApplication.isPlaying = false;
+            return;
         }
 
         for (int i = shotTimes.Count - 1; i >= 0; i--)

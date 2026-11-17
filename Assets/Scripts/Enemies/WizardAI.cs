@@ -2,14 +2,16 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-// WIZARD — teknik AI: BEHAVIOR TREE (memakai framework BT dari Praktikum 06).
+// WIZARD — teknik AI: BEHAVIOR TREE (framework BT Praktikum 06) + PERCEPTION/MEMORY.
 //
 // Selector
-//  |- Sequence: [sedang sibuk?] -> tunggu (Running)
-//  |- Sequence: [Capy terlalu dekat?] -> CooldownGate(Teleport)
-//  |- Sequence: [pengikut kurang?]    -> CooldownGate(Summon slime)
-//  |- Sequence: [Capy terlihat?]      -> CooldownGate(Cast orb sihir)
-//  |- Reposition (steering: jaga jarak + strafe)
+//  |- Sequence: [sedang sibuk?]                    -> tunggu (Running)
+//  |- Sequence: [waspada & Capy terlalu dekat?]    -> CooldownGate(Teleport)
+//  |- Sequence: [waspada & pengikut kurang?]       -> CooldownGate(Summon slime)
+//  |- Sequence: [Capy terlihat?]                   -> CooldownGate(Cast orb sihir)
+//  |- Sequence: [Capy terlihat?]                   -> Reposition (jaga jarak + strafe)
+//  |- Sequence: [ingat posisi terakhir Capy?]      -> Search (menuju posisi itu)
+//  |- Patrol (melayang pelan, belum tahu Capy)
 public class WizardAI : EnemyBase
 {
     [Header("Wizard BT")]
@@ -32,6 +34,7 @@ public class WizardAI : EnemyBase
     private float strafeSign = 1f;
     private float strafeFlipTimer;
     private float floatPhase;
+    private float wanderAngle;
     private float orbGlow;
     private Vector3 teleportTarget;
     private Vector3 baseOrbScale = Vector3.one;
@@ -41,6 +44,17 @@ public class WizardAI : EnemyBase
     public override string AITechnique => "BEHAVIOR TREE";
     public override string AIState => currentAction;
     public override Color AIColor => new Color(0.85f, 0.6f, 1f);
+    public string CurrentAction => currentAction;
+
+    protected override bool UsesPerception => true;
+
+    protected override void ConfigurePerception(Perception p)
+    {
+        p.viewDistance = 11f;
+        p.viewAngle = 160f;
+        p.closeSense = 3f;
+        p.memoryDuration = 6f;
+    }
 
     protected override void Awake()
     {
@@ -49,6 +63,13 @@ public class WizardAI : EnemyBase
         if (staffOrb == null && body != null) staffOrb = body.Find("Staff/Orb");
         if (staffOrb != null) baseOrbScale = staffOrb.localScale;
         floatPhase = Random.Range(0f, 6f);
+    }
+
+    protected override void OnAIProfile(float cooldownMultiplier)
+    {
+        castCooldown *= cooldownMultiplier;
+        teleportCooldown *= cooldownMultiplier;
+        summonCooldown *= cooldownMultiplier;
     }
 
     protected override void OnSpawned()
@@ -62,8 +83,10 @@ public class WizardAI : EnemyBase
             new SequenceNode(new List<BTNode> { new ConditionNode(() => busy), new ActionNode(() => NodeState.Running) }),
             new SequenceNode(new List<BTNode> { new ConditionNode(PlayerTooClose), teleportGate }),
             new SequenceNode(new List<BTNode> { new ConditionNode(NeedsSummons), summonGate }),
-            new SequenceNode(new List<BTNode> { new ConditionNode(CanSeePlayer), castGate }),
-            new ActionNode(Reposition)
+            new SequenceNode(new List<BTNode> { new ConditionNode(SeesPlayer), castGate }),
+            new SequenceNode(new List<BTNode> { new ConditionNode(SeesPlayer), new ActionNode(Reposition) }),
+            new SequenceNode(new List<BTNode> { new ConditionNode(RemembersPlayer), new ActionNode(Search) }),
+            new ActionNode(Patrol)
         });
     }
 
@@ -81,15 +104,25 @@ public class WizardAI : EnemyBase
 
     // ------------------------------------------------------------ kondisi
 
+    private bool SeesPlayer()
+    {
+        return Perception.CanSee;
+    }
+
+    private bool RemembersPlayer()
+    {
+        return Perception.HasMemory;
+    }
+
     private bool PlayerTooClose()
     {
-        return DistanceToPlayer() < tooCloseDistance;
+        return Perception.HasMemory && DistanceToPlayer() < tooCloseDistance;
     }
 
     private bool NeedsSummons()
     {
         summons.RemoveAll(s => s == null || !s.IsAlive);
-        return summons.Count < maxSummons && GameDatabase.I.slimeSmall != null;
+        return Perception.HasMemory && summons.Count < maxSummons && GameDatabase.I.slimeSmall != null;
     }
 
     // ------------------------------------------------------------ aksi
@@ -142,7 +175,7 @@ public class WizardAI : EnemyBase
         if (Room == null || Room.Grid == null)
             return NodeState.Failure;
 
-        Vector3 player = Player.transform.position;
+        Vector3 player = TargetPosition;
         Vector3 point;
         bool found = Room.Grid.BestPoint(p =>
         {
@@ -281,6 +314,40 @@ public class WizardAI : EnemyBase
         return NodeState.Running;
     }
 
+    // Memory: melayang ke posisi terakhir Capy, lalu berputar melihat sekeliling.
+    private NodeState Search()
+    {
+        Vector3 pos = transform.position;
+        Vector3 goal = Perception.LastKnownPosition;
+        float d = CapyMath.FlatDistance(pos, goal);
+        if (d < 1f)
+        {
+            currentAction = "SEARCH  (look around)";
+            desiredVelocity = Vector3.zero;
+            FaceTowards(Quaternion.Euler(0f, 140f * Time.deltaTime * 6f, 0f) * Forward, 6f);
+            return NodeState.Running;
+        }
+
+        currentAction = "SEARCH  (go to last seen)";
+        Vector3 dir = CapyMath.DirectionTo(pos, goal);
+        Vector3 v = dir + Steering.AvoidWalls(pos, dir, 1.6f) * 1.5f + Steering.Separation(this, 1.2f, Active);
+        desiredVelocity = v.sqrMagnitude > 0.01f ? v.normalized * moveSpeed * 0.8f : Vector3.zero;
+        FaceTowards(dir, 6f);
+        return NodeState.Running;
+    }
+
+    // Belum tahu ada Capy: melayang pelan dengan steering Wander.
+    private NodeState Patrol()
+    {
+        currentAction = "PATROL";
+        Vector3 pos = transform.position;
+        Vector3 wander = Steering.Wander(ref wanderAngle, Forward, 2f, Time.deltaTime);
+        Vector3 v = wander + Steering.AvoidWalls(pos, wander, 1.8f) * 2f + Steering.Separation(this, 1.2f, Active);
+        desiredVelocity = v.sqrMagnitude > 0.01f ? v.normalized * moveSpeed * 0.35f : Vector3.zero;
+        FaceTowards(desiredVelocity, 3f);
+        return NodeState.Running;
+    }
+
     // ------------------------------------------------------------ visual
 
     private void Animate(float dt)
@@ -305,8 +372,6 @@ public class WizardAI : EnemyBase
         Vector3 p = transform.position + Vector3.up * 0.1f;
         AIDebugDraw.Circle(p, tooCloseDistance, new Color(1f, 0.4f, 0.8f, 0.35f), 0.05f, 32);
         AIDebugDraw.Circle(Player.transform.position + Vector3.up * 0.1f, preferredDistance, new Color(0.8f, 0.6f, 1f, 0.12f), 0.04f, 48);
-        bool sees = CanSeePlayer();
-        AIDebugDraw.Line(p, Player.transform.position + Vector3.up * 0.1f, sees ? new Color(0.8f, 0.6f, 1f, 0.5f) : new Color(1f, 0.3f, 0.3f, 0.35f), 0.04f);
         if (currentAction == "TELEPORT")
             AIDebugDraw.Line(p, teleportTarget + Vector3.up * 0.1f, new Color(1f, 0.6f, 1f, 0.9f), 0.08f);
     }

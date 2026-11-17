@@ -62,9 +62,64 @@ public static class CapyPrefabBuilder
         db.wizard = WizardPrefab();
         db.bat = BatPrefab();
         db.golemBoss = GolemPrefab();
+        db.pcgPropSets = PcgPropSets();
 
         EditorUtility.SetDirty(db);
         AssetDatabase.SaveAssets();
+    }
+
+    // ================================================================== PCG props (EAS)
+    // Prop cover yang ditempatkan RoomGenerator saat runtime. Satu set per ruangan, sesuai tema.
+
+    private static GameObject PcgProp(string name, GameObject built)
+    {
+        built.name = name;
+        built.transform.localPosition = Vector3.zero;
+        built.transform.localRotation = Quaternion.identity;
+        // Pastikan semua collider prop ada di layer Obstacle (dipakai grid A*, BFS, dan proyektil).
+        foreach (Collider c in built.GetComponentsInChildren<Collider>(true))
+            c.gameObject.layer = Layers.Obstacle;
+        return SavePrefab(built, PrefabFolder + "/PCG/" + name + ".prefab");
+    }
+
+    private static GameDatabase.PropSet Set(string theme, GameObject[] props, int[] weights)
+    {
+        GameDatabase.PropSet ps = new GameDatabase.PropSet();
+        ps.theme = theme;
+        ps.props = props;
+        ps.weights = weights;
+        return ps;
+    }
+
+    private static GameDatabase.PropSet[] PcgPropSets()
+    {
+        EnsureFolder(PrefabFolder + "/PCG");
+        GameObject bush = PcgProp("PCG_Bush", CapyArt.Bush(null, Vector3.zero, 1.1f, true));
+        GameObject rock = PcgProp("PCG_Rock", CapyArt.Rock(null, Vector3.zero, 1.1f, true));
+        GameObject mush = PcgProp("PCG_Mushroom", CapyArt.Mushroom(null, Vector3.zero, 1.4f, true));
+        GameObject crate = PcgProp("PCG_Crate", CapyArt.Crate(null, Vector3.zero, 1.2f, 0f));
+        GameObject barrel = PcgProp("PCG_Barrel", CapyArt.Barrel(null, Vector3.zero));
+        GameObject stackRoot = new GameObject("CrateStack");
+        CapyArt.Crate(stackRoot.transform, new Vector3(-0.35f, 0f, 0f), 1f, 6f);
+        CapyArt.Crate(stackRoot.transform, new Vector3(0.6f, 0f, 0.2f), 0.8f, -12f);
+        CapyArt.Crate(stackRoot.transform, new Vector3(-0.3f, 1f, 0f), 0.7f, 25f);
+        GameObject stack = PcgProp("PCG_CrateStack", stackRoot);
+        GameObject pillar = PcgProp("PCG_Pillar", CapyArt.Pillar(null, Vector3.zero, CapyArt.StoneLight, CapyArt.StoneDark, 2.6f));
+        GameObject shelf = PcgProp("PCG_Bookshelf", CapyArt.Bookshelf(null, Vector3.zero, 0f, 2.2f));
+        GameObject desk = PcgProp("PCG_Desk", CapyArt.Desk(null, Vector3.zero, 0f));
+        GameObject crystalP = PcgProp("PCG_CrystalPurple", CapyArt.CrystalCluster(null, Vector3.zero, 1.1f, CapyArt.CrystalPurple, new Color(0.8f, 0.5f, 1f), false, true));
+        GameObject stal = PcgProp("PCG_Stalagmite", CapyArt.Stalagmite(null, Vector3.zero, 1.1f));
+        GameObject crystalC = PcgProp("PCG_CrystalCyan", CapyArt.CrystalCluster(null, Vector3.zero, 1.2f, CapyArt.CrystalCyan, new Color(0.4f, 0.85f, 1f), false, true));
+
+        return new[]
+        {
+            null,                                                                               // 0 Capy Camp (safe)
+            Set("Garden", new[] { bush, rock, mush }, new[] { 45, 30, 25 }),                     // 1
+            Set("Barracks", new[] { crate, stack, barrel, pillar }, new[] { 35, 20, 25, 20 }),   // 2
+            Set("Library", new[] { shelf, desk, crystalP }, new[] { 40, 35, 25 }),               // 3
+            Set("Cave", new[] { stal, rock, crystalC }, new[] { 45, 35, 20 }),                   // 4
+            null                                                                                // 5 boss
+        };
     }
 
     // ================================================================== player
