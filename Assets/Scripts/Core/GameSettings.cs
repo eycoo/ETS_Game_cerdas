@@ -20,6 +20,34 @@ public static class GameSettings
         }
     }
 
+    // ---------------------------------------------------------------- EAS: PCG + DDA
+    // Nilai statis di bawah dipakai sebagai default; pengujian otomatis dan menu bisa mengubahnya.
+
+    private const string AdaptiveKey = "capy_dda";
+    private const string ProceduralKey = "capy_pcg";
+    private const string SeedKey = "capy_seed";
+
+    // DDA (AI Director) aktif? Jika mati, difficulty tetap 1.0 (static difficulty).
+    public static bool AdaptiveDifficulty
+    {
+        get { return PlayerPrefs.GetInt(AdaptiveKey, 1) == 1; }
+        set { PlayerPrefs.SetInt(AdaptiveKey, value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    // PCG aktif? Jika mati, ruangan memakai gelombang buatan tangan versi ETS.
+    public static bool ProceduralRooms
+    {
+        get { return PlayerPrefs.GetInt(ProceduralKey, 1) == 1; }
+        set { PlayerPrefs.SetInt(ProceduralKey, value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    // 0 = seed acak tiap run. Selain 0 = seed tetap (untuk reproduksi dan pengujian).
+    public static int FixedSeed
+    {
+        get { return PlayerPrefs.GetInt(SeedKey, 0); }
+        set { PlayerPrefs.SetInt(SeedKey, value); PlayerPrefs.Save(); }
+    }
+
     public static string DifficultyName => DifficultyNames[Difficulty];
     public static float EnemyHealthMultiplier => HealthMultipliers[Difficulty];
     public static float EnemyDamageMultiplier => DamageMultipliers[Difficulty];

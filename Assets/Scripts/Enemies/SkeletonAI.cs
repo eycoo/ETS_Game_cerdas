@@ -1,23 +1,35 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// SKELETON WARRIOR — teknik AI: FINITE STATE MACHINE + PATHFINDING A*.
-// State: Patrol -> Chase -> WindUp -> Attack -> Recover -> Chase ...
-// Saat Chase, jika Capy terlihat langsung ia berjalan lurus; jika terhalang obstacle
-// ia meminta jalur A* dari grid ruangan dan mengikutinya titik demi titik.
+// SKELETON WARRIOR — teknik AI: FINITE STATE MACHINE + PERCEPTION/MEMORY + PATHFINDING A*.
+// State: Patrol -> (dengar suara) Investigate / (lihat Capy) Chase -> WindUp -> Attack -> Recover
+//        Chase -> (Capy hilang dari pandangan) Search -> (lupa) Patrol
+// Search dan Investigate menuju posisi terakhir yang diingat (last known position), lalu
+// melihat sekeliling dan memeriksa titik di dekatnya sampai memorinya habis.
+// Jika tujuan terlihat langsung ia berjalan lurus; jika terhalang ia memakai jalur A*.
+// Tactical AI dari DDA (TacticsDirector):
+//   - WindUp hanya boleh dimulai jika memegang attack token; tanpa token -> Hold (melingkar menunggu giliran)
+//   - stance Aggressive: Chase menuju titik kepung (flanking) dulu, baru menyerang
+//   - HP rendah (batas dari stance) -> Flee: lari ke sel grid terjauh dari Capy, sekali per nyawa
 public class SkeletonAI : EnemyBase
 {
     public enum State
     {
         Patrol,
+        Investigate,
         Chase,
         WindUp,
         Attack,
-        Recover
+        Recover,
+        Search,
+        Hold,
+        Flee
     }
 
     [Header("Skeleton FSM")]
     [SerializeField] private float detectRange = 9f;
+    [SerializeField] private float viewAngle = 120f;
+    [SerializeField] private float memoryDuration = 5f;
     [SerializeField] private float attackRange = 1.9f;
     [SerializeField] private float windUpTime = 0.55f;
     [SerializeField] private float lungeSpeed = 9f;
@@ -34,7 +46,12 @@ public class SkeletonAI : EnemyBase
     private float stateTime;
     private Vector3 lungeDir = Vector3.forward;
     private bool attackHit;
-    private bool alerted;
+    private Vector3 searchPoint;
+    private float knownStimulusTime = -1f;
+    private bool scanning;
+    private float scanTimer;
+    private float searchMoveTimer;
+    private Vector3 scanBase = Vector3.forward;
     private readonly List<Vector3> path = new List<Vector3>();
     private int pathIndex;
     private float repathTimer;
@@ -43,19 +60,52 @@ public class SkeletonAI : EnemyBase
     private float walkPhase;
     private Telegraph telegraph;
     private Quaternion swordBase;
+    private bool fled;
+    private bool flanking;
+    private Vector3 flankPoint;
+    private Vector3 fleePoint;
+    private float holdSign = 1f;
 
     public State CurrentState => state;
     public override string AITechnique => "FSM";
+
+    // DDA -> Game AI: jeda setelah menyerang lebih pendek (jarak pandang diatur EnemyBase lewat Perception).
+    protected override void ApplyAIScaling(float cooldownDivisor, float sightMultiplier)
+    {
+        recoverTime /= cooldownDivisor;
+    }
+
     public override string AIState
     {
         get
         {
             if (state == State.Chase)
-                return directChase ? "CHASE  (direct)" : "CHASE  (A* path)";
+                return (flanking ? "FLANK" : "CHASE") + (directChase ? "  (direct)" : "  (A* path)");
+            if (state == State.Hold)
+                return "HOLD  (wait attack token " + TacticsDirector.TokensInUse + "/" + TacticsDirector.MaxAttackers + ")";
+            if (state == State.Flee)
+                return "FLEE  (low HP, " + TacticsDirector.Stance + ")";
+            if (state == State.Search || state == State.Investigate)
+            {
+                string name = state == State.Search ? "SEARCH" : "INVESTIGATE";
+                if (scanning)
+                    return name + "  (look around)";
+                return name + (directChase ? "  (go to last seen)" : "  (A* to last seen)");
+            }
             return state.ToString().ToUpper();
         }
     }
     public override Color AIColor => new Color(1f, 0.85f, 0.4f);
+
+    protected override bool UsesPerception => true;
+
+    protected override void ConfigurePerception(Perception p)
+    {
+        p.viewDistance = detectRange;
+        p.viewAngle = viewAngle;
+        p.closeSense = 2.2f;
+        p.memoryDuration = memoryDuration;
+    }
 
     protected override void Awake()
     {
@@ -81,11 +131,22 @@ public class SkeletonAI : EnemyBase
             telegraph = null;
         }
 
+        // Token dilepas saat serangan selesai atau dibatalkan.
+        if (next != State.WindUp && next != State.Attack && next != State.Recover)
+            TacticsDirector.ReleaseToken(this);
+
         state = next;
         stateTime = 0f;
 
         switch (next)
         {
+            case State.Hold:
+                holdSign = Random.value < 0.5f ? -1f : 1f;
+                break;
+            case State.Flee:
+                fled = true;
+                PickFleePoint();
+                break;
             case State.WindUp:
                 lungeDir = CapyMath.DirectionTo(transform.position, Player.transform.position);
                 telegraph = Telegraph.Rect(transform.position, lungeDir, attackRange + 1.1f, 1.5f, windUpTime, new Color(1f, 0.25f, 0.2f));
@@ -98,6 +159,14 @@ public class SkeletonAI : EnemyBase
             case State.Chase:
                 repathTimer = 0f;
                 break;
+            case State.Search:
+            case State.Investigate:
+                repathTimer = 0f;
+                BeginSearchAt(Perception.LastKnownPosition);
+                break;
+            case State.Patrol:
+                PickPatrolTarget();
+                break;
         }
     }
 
@@ -105,24 +174,91 @@ public class SkeletonAI : EnemyBase
     {
         stateTime += dt;
         float dist = DistanceToPlayer();
+        Perception p = Perception;
+
+        // Defensif: musuh yang sekarat kabur (sekali), kecuali sedang di tengah ayunan.
+        if (!fled && state != State.Attack && state != State.WindUp && p.HasMemory)
+        {
+            float fleeAt = TacticsDirector.FleeHealth;
+            if (fleeAt > 0f && Health < MaxHealth * fleeAt)
+            {
+                ChangeState(State.Flee);
+                return;
+            }
+        }
 
         switch (state)
         {
+            case State.Flee:
+                MoveTowards(fleePoint, moveSpeed * 1.15f, dt);
+                if (stateTime > 2.8f || CapyMath.FlatDistance(transform.position, fleePoint) < 0.7f)
+                    ChangeState(p.CanSee ? State.Chase : (p.HasMemory ? State.Search : State.Patrol));
+                break;
+
+            case State.Hold:
+                // Menunggu giliran: menjaga jarak 3 m sambil bergeser melingkar menghadap Capy.
+                if (!p.CanSee)
+                {
+                    ChangeState(State.Search);
+                    break;
+                }
+                {
+                    Vector3 toMe = (transform.position - Player.transform.position).Flat();
+                    Vector3 radial = toMe.sqrMagnitude > 0.01f ? toMe.normalized : -Forward;
+                    Vector3 tangent = Vector3.Cross(Vector3.up, radial) * holdSign;
+                    Vector3 ring = Player.transform.position.Flat() + radial * 3.2f + tangent * 1.2f;
+                    MoveTowards(Room != null ? Room.ClampInside(ring, 1f) : ring, moveSpeed * 0.55f, dt);
+                    FaceTowards(-radial, 10f);
+                }
+                if (TacticsDirector.TryTakeToken(this))
+                    ChangeState(State.Chase);
+                break;
+
             case State.Patrol:
                 MoveTowards(patrolTarget, moveSpeed * patrolSpeedFactor, dt);
-                if (CapyMath.FlatDistance(transform.position, patrolTarget) < 0.6f)
-                    PickPatrolTarget();
-                if (alerted || dist < detectRange || stateTime > 2.5f)
+                if (CapyMath.FlatDistance(transform.position, patrolTarget) < 0.6f || stateTime > 6f)
                 {
-                    alerted = true;
-                    ChangeState(State.Chase);
+                    PickPatrolTarget();
+                    stateTime = 0f;
                 }
+                if (p.CanSee)
+                    ChangeState(State.Chase);
+                else if (p.State == Awareness.Suspicious)
+                    ChangeState(State.Investigate);
+                else if (p.State == Awareness.Searching)
+                    ChangeState(State.Search);
+                break;
+
+            case State.Investigate:
+            case State.Search:
+                if (p.CanSee)
+                {
+                    ChangeState(State.Chase);
+                    break;
+                }
+                if (p.State == Awareness.Unaware)
+                {
+                    ChangeState(State.Patrol);
+                    break;
+                }
+                if (state == State.Investigate && p.State == Awareness.Searching)
+                    state = State.Search;
+                SearchBehaviour(dt, state == State.Search ? moveSpeed * 0.9f : moveSpeed * 0.65f);
                 break;
 
             case State.Chase:
-                MoveTowards(Player.transform.position, moveSpeed, dt);
-                if (dist < attackRange && CanSeePlayer())
-                    ChangeState(State.WindUp);
+                if (!p.CanSee)
+                {
+                    ChangeState(State.Search);
+                    break;
+                }
+                // Aggressive: kepung dulu dari sisi/belakang, baru masuk jarak serang.
+                flanking = TacticsDirector.Flanking && dist > attackRange + 0.6f
+                    && TacticsDirector.FlankPoint(this, e => e is SkeletonAI sk && (sk.state == State.Chase || sk.state == State.Hold), 2.2f, out flankPoint)
+                    && CapyMath.FlatDistance(transform.position, flankPoint) > 0.8f;
+                MoveTowards(flanking ? flankPoint : Player.transform.position, moveSpeed, dt);
+                if (dist < attackRange)
+                    ChangeState(TacticsDirector.TryTakeToken(this) ? State.WindUp : State.Hold);
                 break;
 
             case State.WindUp:
@@ -157,11 +293,60 @@ public class SkeletonAI : EnemyBase
             case State.Recover:
                 desiredVelocity = Vector3.zero;
                 if (stateTime >= recoverTime)
-                    ChangeState(State.Chase);
+                    ChangeState(p.CanSee ? State.Chase : (p.HasMemory ? State.Search : State.Patrol));
                 break;
         }
 
         Animate(dt);
+    }
+
+    // ------------------------------------------------------------ memory: mencari Capy
+
+    private void BeginSearchAt(Vector3 point)
+    {
+        searchPoint = point;
+        knownStimulusTime = Perception.LastStimulusTime;
+        scanning = false;
+        searchMoveTimer = 0f;
+    }
+
+    private void SearchBehaviour(float dt, float speed)
+    {
+        Perception p = Perception;
+
+        // Ada informasi baru (suara lain, laporan teman): langsung menuju posisi terbaru.
+        if (p.LastStimulusTime > knownStimulusTime + 0.01f)
+            BeginSearchAt(p.LastKnownPosition);
+
+        if (!scanning)
+        {
+            searchMoveTimer += dt;
+            MoveTowards(searchPoint, speed, dt);
+            if (CapyMath.FlatDistance(transform.position, searchPoint) < 0.7f || searchMoveTimer > 4f)
+            {
+                scanning = true;
+                scanTimer = 0f;
+                scanBase = Forward;
+            }
+            return;
+        }
+
+        // Melihat sekeliling: menyapu kiri-kanan supaya vision cone memeriksa sekitar.
+        desiredVelocity = Vector3.zero;
+        scanTimer += dt;
+        Vector3 look = Quaternion.Euler(0f, Mathf.Sin(scanTimer * 3f) * 80f, 0f) * scanBase;
+        FaceTowards(look, 9f);
+        if (scanTimer > 1.6f)
+        {
+            Vector3 lkp = p.LastKnownPosition;
+            Vector3 next;
+            if (Room != null && Room.Grid != null && Room.Grid.BestPoint(q => -Mathf.Abs(CapyMath.FlatDistance(q, lkp) - 2.5f) + Random.value, 16, out next))
+                searchPoint = next;
+            else
+                searchPoint = lkp + new Vector3(Random.Range(-2.5f, 2.5f), 0f, Random.Range(-2.5f, 2.5f));
+            scanning = false;
+            searchMoveTimer = 0f;
+        }
     }
 
     private void MoveTowards(Vector3 target, float speed, float dt)
@@ -209,13 +394,21 @@ public class SkeletonAI : EnemyBase
             patrolTarget = pos + new Vector3(Random.Range(-3f, 3f), 0f, Random.Range(-3f, 3f));
     }
 
-    protected override void OnHit(DamageInfo info)
+    // Kabur ke sel grid yang jauh dari Capy (tetap dalam ruangan).
+    private void PickFleePoint()
     {
-        alerted = true;
+        Vector3 player = Player.transform.position;
+        Vector3 me = transform.position;
+        Vector3 point;
+        if (Room != null && Room.Grid != null && Room.Grid.BestPoint(q => CapyMath.FlatDistance(q, player) - CapyMath.FlatDistance(q, me) * 0.3f + Random.value, 24, out point))
+            fleePoint = point;
+        else
+            fleePoint = me + CapyMath.DirectionTo(player, me) * 4f;
     }
 
     protected override void OnDeath()
     {
+        TacticsDirector.ReleaseToken(this);
         if (telegraph != null)
             Destroy(telegraph.gameObject);
     }
@@ -257,14 +450,20 @@ public class SkeletonAI : EnemyBase
     public override void DrawAIDebug()
     {
         Vector3 p = transform.position + Vector3.up * 0.1f;
-        AIDebugDraw.Circle(p, detectRange, new Color(1f, 0.85f, 0.3f, 0.18f), 0.04f, 48);
         AIDebugDraw.Circle(p, attackRange, new Color(1f, 0.3f, 0.2f, 0.45f), 0.05f, 24);
 
-        if (state == State.Chase || state == State.Patrol)
+        if (TacticsDirector.HasToken(this))
+            AIDebugDraw.Circle(p, 0.75f, new Color(1f, 0.25f, 0.2f, 0.9f), 0.07f, 20);
+        if (state == State.Chase && flanking)
+            AIDebugDraw.Circle(flankPoint + Vector3.up * 0.1f, 0.4f, new Color(1f, 0.5f, 0.1f, 0.95f), 0.06f, 16);
+
+        bool moving = state == State.Chase || state == State.Patrol || state == State.Flee || state == State.Hold || ((state == State.Search || state == State.Investigate) && !scanning);
+        if (moving)
         {
             if (directChase || path.Count == 0)
             {
-                Vector3 target = state == State.Chase ? Player.transform.position : patrolTarget;
+                Vector3 target = state == State.Chase ? (flanking ? flankPoint : Player.transform.position)
+                    : state == State.Flee ? fleePoint : (state == State.Patrol ? patrolTarget : searchPoint);
                 AIDebugDraw.Line(p, target + Vector3.up * 0.1f, new Color(1f, 0.9f, 0.4f, 0.6f), 0.06f);
             }
             else

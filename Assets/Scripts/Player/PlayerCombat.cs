@@ -15,6 +15,15 @@ public class PlayerCombat : MonoBehaviour
     public EnemyBase Target { get; private set; }
     public bool IsAttacking { get; private set; }
 
+    // AI Test Lab mematikan serangan supaya suara tebasan tidak mengganggu uji persepsi.
+    public static bool Suppressed;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        Suppressed = false;
+    }
+
     private PlayerController player;
     private float nextAttackTime;
 
@@ -28,7 +37,7 @@ public class PlayerCombat : MonoBehaviour
         Target = null;
         IsAttacking = false;
 
-        if (!player.CanAct || player.Health.IsDead)
+        if (!player.CanAct || player.Health.IsDead || Suppressed)
             return;
 
         if (player.IsDashing)
@@ -57,6 +66,9 @@ public class PlayerCombat : MonoBehaviour
                 yield break;
 
             FirePattern(AimDirection(target), v == 0);
+            // Tebasan pedang bersuara: musuh dalam radius ini mendengar posisi Capy.
+            if (v == 0)
+                Noise.Emit(transform.position, Noise.AttackRadius);
             player.Visual.OnAttack();
             AudioManager.Sfx("swing", 0.55f, 1f + v * 0.1f);
 
@@ -116,5 +128,6 @@ public class PlayerCombat : MonoBehaviour
         bool crit = Random.value < s.CritChance;
         float dmg = s.Damage * damageScale * (crit ? s.CritMultiplier : 1f);
         p.Launch(Team.Player, dir, s.ProjectileSpeed, dmg, crit, s.Pierce, s.Ricochet, s.BurnLevel);
+        AIDirector.NotifyShot();
     }
 }

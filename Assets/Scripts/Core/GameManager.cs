@@ -67,6 +67,7 @@ public class GameManager : MonoBehaviour
     {
         I = this;
         Time.timeScale = 1f;
+        AIDirector.Ensure();
 
         Physics.IgnoreLayerCollision(Layers.Player, Layers.Enemy, true);
         for (int layer = 0; layer < 32; layer++)
@@ -89,7 +90,28 @@ public class GameManager : MonoBehaviour
         WorldUI.Ensure();
         AIDebugDraw.Ensure();
         AudioManager.Music(MusicTrack.Dungeon);
+
+        // Dibuka dari tombol AI TEST LAB di menu: jalankan uji AI otomatis, bukan permainan biasa.
+        if (AITestLab.Requested)
+        {
+            AITestLab.Requested = false;
+            State = GameState.Playing;
+            GameUI.I.FadeIn(0.6f);
+            gameObject.AddComponent<AITestLab>();
+            return;
+        }
         StartCoroutine(IntroRoutine());
+    }
+
+    public void SetGodMode(bool on)
+    {
+        GodMode = on;
+    }
+
+    public void SetAIVision(bool on)
+    {
+        if (AIVision != on)
+            ToggleAIVision();
     }
 
     private IEnumerator IntroRoutine()
@@ -256,6 +278,8 @@ public class GameManager : MonoBehaviour
         if (State == GameState.GameOver || State == GameState.Victory)
             return;
         State = GameState.GameOver;
+        if (AIDirector.I != null)
+            AIDirector.I.EndRun(false);
         StartCoroutine(GameOverRoutine());
     }
 
@@ -273,6 +297,8 @@ public class GameManager : MonoBehaviour
         if (State == GameState.Victory || State == GameState.GameOver)
             return;
         State = GameState.Victory;
+        if (AIDirector.I != null)
+            AIDirector.I.EndRun(true);
         StartCoroutine(VictoryRoutine());
     }
 
@@ -341,6 +367,20 @@ public class GameManager : MonoBehaviour
         {
             GodMode = !GodMode;
             GameUI.I.ShowToast(GodMode ? "GOD MODE ON" : "GOD MODE OFF", new Color(1f, 0.85f, 0.3f));
+        }
+
+        // F7: DDA on/off untuk membandingkan (off = difficulty terkunci 1.00).
+        if (CapyInput.KeyPressed(Key.F7) && AIDirector.I != null)
+        {
+            AIDirector.I.ToggleDDA();
+            GameUI.I.ShowToast(AIDirector.DDAEnabled ? "DDA ON (AI Director)" : "DDA OFF (difficulty 1.00)", new Color(0.55f, 0.9f, 1f));
+        }
+
+        // F8: model ML (prediksi P(struggle)) on/off; rule DDA tetap berjalan.
+        if (CapyInput.KeyPressed(Key.F8) && AIDirector.I != null)
+        {
+            AIDirector.I.ToggleML();
+            GameUI.I.ShowToast(!SkillModel.Available ? "ML: model belum dilatih" : (SkillModel.Enabled ? "ML ON (SkillModel)" : "ML OFF (rule saja)"), new Color(0.75f, 0.6f, 1f));
         }
 
         if (State != GameState.Playing)

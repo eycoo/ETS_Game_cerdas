@@ -26,6 +26,8 @@ public class WorldUI : MonoBehaviour
         public float life;
         public float scale;
         public Vector3 drift;
+        public Transform follow;
+        public float followHeight;
     }
 
     private Canvas canvas;
@@ -84,7 +86,7 @@ public class WorldUI : MonoBehaviour
         rt.offsetMin = new Vector2(2f, 2f);
         rt.offsetMax = new Vector2(-2f, -2f);
         b.label = UIFactory.Text(b.root, "AI", "", 20, Color.white, TextAnchor.LowerCenter, true, 2f);
-        b.label.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(420f, 30f));
+        b.label.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(460f, 56f));
         return b;
     }
 
@@ -95,10 +97,31 @@ public class WorldUI : MonoBehaviour
         I.SpawnNumber(world, amount, style);
     }
 
+    // Tanda kesadaran ala game stealth di atas kepala musuh: "!" melihat Capy, "?" mendengar suara.
+    public static void Mark(Transform target, float height, string text, Color color)
+    {
+        if (I == null || target == null)
+            return;
+        FloatingNumber n = I.numberPool.Count > 0 ? I.numberPool.Pop() : I.CreateNumber();
+        n.rt.gameObject.SetActive(true);
+        n.follow = target;
+        n.followHeight = height;
+        n.world = target.position;
+        n.t = 0f;
+        n.drift = new Vector3(0f, 0.35f, 0f);
+        n.text.text = text;
+        n.text.color = color;
+        n.text.fontSize = 60;
+        n.scale = 1.2f;
+        n.life = 1.1f;
+        I.numbers.Add(n);
+    }
+
     private void SpawnNumber(Vector3 world, int amount, NumberStyle style)
     {
         FloatingNumber n = numberPool.Count > 0 ? numberPool.Pop() : CreateNumber();
         n.rt.gameObject.SetActive(true);
+        n.follow = null;
         n.world = world + new Vector3(Random.Range(-0.3f, 0.3f), 0f, Random.Range(-0.2f, 0.2f));
         n.t = 0f;
         n.drift = new Vector3(Random.Range(-0.6f, 0.6f), 1.6f, 0f);
@@ -221,6 +244,8 @@ public class WorldUI : MonoBehaviour
             {
                 b.label.enabled = true;
                 b.label.text = e.AITechnique + "  |  " + e.AIState;
+                if (e.Perception != null)
+                    b.label.text = "<size=17><color=#" + ColorUtility.ToHtmlStringRGB(e.Perception.StateColor) + ">" + e.Perception.Describe() + "</color></size>\n" + b.label.text;
                 b.label.color = e.AIColor;
                 b.label.fontSize = e.IsBoss ? 30 : 20;
             }
@@ -296,6 +321,8 @@ public class WorldUI : MonoBehaviour
                 continue;
             }
 
+            if (n.follow != null)
+                n.world = n.follow.position + Vector3.up * n.followHeight;
             Vector3 world = n.world + n.drift * CapyMath.EaseOutCubic(k) * 0.8f;
             Vector2 local;
             if (ToCanvas(world, out local))

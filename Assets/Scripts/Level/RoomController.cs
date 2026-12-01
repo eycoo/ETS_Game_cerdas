@@ -42,6 +42,8 @@ public class RoomController : MonoBehaviour
     public Vector2 size = new Vector2(20f, 16f);
     public bool isBossRoom;
     public bool isSafeRoom;
+    // AI Test Lab: arena uji otomatis, tidak memicu gelombang.
+    public bool testRoom;
     public float healthMultiplier = 1f;
     public float damageMultiplier = 1f;
 
@@ -57,15 +59,30 @@ public class RoomController : MonoBehaviour
     public Wave[] waves;
     public RoomReward reward;
 
+    // Jika true, ruangan selesai setelah gelombang yang sedang berjalan (dipakai demo/video).
+    public bool skipRemainingWaves;
+
     public RoomState State { get; private set; } = RoomState.Waiting;
     public NavGrid Grid { get; private set; }
     public int AliveCount => alive.Count;
     public int WaveIndex { get; private set; }
-    public int WaveCount => waves != null ? waves.Length : 0;
+    // Jumlah wave dikunci saat ruangan aktif: desain + wave tambahan PCG (stance Aggressive).
+    public int WaveCount => plannedWaves > 0 ? plannedWaves : (waves != null ? waves.Length : 0);
+    // PCG bisa dimatikan dari GameSettings (eksperimen PCG ON vs OFF): wave desain ETS, tanpa cover.
+    public bool UsesPCG => GameSettings.ProceduralRooms && !isSafeRoom && !isBossRoom && !testRoom;
     public Vector3 EntryPoint => transform.position + new Vector3(0f, 0f, -size.y * 0.5f + 1.2f);
 
+    // PCG (EAS): hasil layout cover terakhir, komposisi wave terakhir, dan titik spawn untuk debug V.
+    public RoomGenerator.Result Layout { get; private set; }
+    public string LastWaveInfo { get; private set; } = "";
+    public int LastWaveBudget { get; private set; }
+
     private readonly List<EnemyBase> alive = new List<EnemyBase>();
+    private readonly List<Vector3> lastSpawns = new List<Vector3>();
+    private Vector3 lastSpawnOrigin;
+    private float lastSpawnRadius;
     private int pendingSpawns;
+    private int plannedWaves;
 
     public static readonly Color PortalColor = new Color(0.7f, 0.4f, 1f);
 
@@ -86,6 +103,30 @@ public class RoomController : MonoBehaviour
             if (exitGuide != null)
                 exitGuide.SetActive(true);
         }
+        else if (UsesPCG)
+        {
+            GenerateLayout();
+        }
+    }
+
+    // Menyusun ulang cover ruangan ini memakai difficulty saat ini (dipanggil di awal run dan
+    // saat ruangan sebelumnya selesai, sehingga DDA mengatur jumlah cover ruangan berikutnya).
+    public void GenerateLayout()
+    {
+        if (State != RoomState.Waiting || !UsesPCG)
+            return;
+        AIDirector.Ensure();
+        int seed = RoomGenerator.Hash(AIDirector.I.RunSeed, roomNumber);
+        Layout = RoomGenerator.Generate(this, seed, DifficultyParams.CoverCount);
+        AIDirector.I.Log(string.Format("PCG R{0} seed {1}: cover {2}/{3}, percobaan {4}, ditolak BFS {5}{6}, {7:0.0} ms",
+            roomNumber, seed, Layout.placed, Layout.requested, Layout.attempts, Layout.rejectedByBfs, Layout.fallback ? " (fallback)" : "", Layout.milliseconds));
+    }
+
+    // Dipanggil AIDebugDraw (AI Vision / V) untuk ruangan yang sedang ditempati.
+    public void DrawPCGDebug()
+    {
+        if (UsesPCG)
+            RoomGenerator.DrawDebug(this, Layout, lastSpawns, lastSpawnOrigin, lastSpawnRadius);
     }
 
     public bool Contains(Vector3 p, float margin)
@@ -113,7 +154,7 @@ public class RoomController : MonoBehaviour
         if (Contains(PlayerController.I.transform.position, 0f) && gm.CurrentRoom != this && State != RoomState.Waiting)
             gm.OnRoomEntered(this);
 
-        if (State != RoomState.Waiting || !gm.IsPlaying || isSafeRoom)
+        if (State != RoomState.Waiting || !gm.IsPlaying || isSafeRoom || testRoom)
             return;
 
         if (Contains(PlayerController.I.transform.position, 1.6f))
@@ -136,32 +177,89 @@ public class RoomController : MonoBehaviour
             StartCoroutine(WaveRoutine());
     }
 
+    // AI Test Lab: ruangan aktif dan grid A* dibangun, tanpa gelombang musuh.
+    public void ActivateForTest()
+    {
+        State = RoomState.Active;
+        GameManager.I.OnRoomEntered(this);
+        Grid.Build(0.4f);
+    }
+
     private IEnumerator WaveRoutine()
     {
         GameUI.I.ShowBanner("ROOM " + roomNumber + "   " + roomName.ToUpper(), subtitle, themeColor, 2.6f);
         yield return new WaitForSeconds(1.1f);
 
+        AIDirector.Ensure();
+        AIDirector director = AIDirector.I;
+        bool pcg = UsesPCG;
+        // DDA -> PCG: stance saat masuk ruangan menentukan jumlah wave (Aggressive +1 wave).
+        TacticStance entryStance = TacticsDirector.Stance;
+        plannedWaves = (waves != null ? waves.Length : 0) + (pcg ? WaveComposer.ExtraWaves(entryStance) : 0);
+        if (pcg && plannedWaves > waves.Length)
+            director.Log(string.Format("PCG R{0}: stance {1} -> {2} wave (+{3} wave tambahan)", roomNumber, entryStance, plannedWaves, plannedWaves - waves.Length));
+
         for (WaveIndex = 0; WaveIndex < WaveCount; WaveIndex++)
         {
+            System.Random rng = new System.Random(RoomGenerator.Hash(director.RunSeed, roomNumber, WaveIndex + 1));
             if (WaveIndex > 0)
             {
                 GameUI.I.ShowToast("WAVE " + (WaveIndex + 1) + " / " + WaveCount, themeColor);
-                yield return new WaitForSeconds(0.9f);
+                // PCG resource: yuzu diletakkan di antara wave sesuai stance DDA.
+                if (pcg)
+                {
+                    PlayerHealth hp = PlayerController.I.Health;
+                    int heal = LootGenerator.HealCount(TacticsDirector.Stance, hp.Max > 0f ? hp.Current / hp.Max : 1f);
+                    List<Vector3> loot = LootGenerator.Place(this, PlayerController.I.transform.position, heal, rng);
+                    if (heal > 0)
+                        director.Log(string.Format("PCG R{0} W{1}: resource {2}/{3} yuzu ({4})", roomNumber, WaveIndex + 1, loot.Count, heal, TacticsDirector.Stance));
+                }
+                // DDA -> spawn timing: jeda antar-wave dari D (PCG OFF tetap 0.9 detik seperti ETS).
+                float gap = pcg ? DifficultyParams.WaveGap : 0.9f;
+                if (pcg)
+                    director.Log(string.Format("PCG R{0} W{1}: jeda wave {2:0.0}s, portal {3:0.00}s (D {4:0.00})", roomNumber, WaveIndex + 1, gap, DifficultyParams.SpawnTelegraph, DifficultyParams.D));
+                yield return new WaitForSeconds(gap);
             }
 
-            yield return StartCoroutine(SpawnWave(waves[WaveIndex]));
+            List<EnemyType> types;
+            if (pcg)
+            {
+                // PCG wave: komposisi dari budget = base x D, pool ikut stance (D terbaru dari AI Director).
+                int budget, spent;
+                TacticStance stance = TacticsDirector.Stance;
+                types = WaveComposer.Compose(roomNumber, waves, WaveIndex, DifficultyParams.WaveBudget, stance, rng, out budget, out spent);
+                LastWaveBudget = budget;
+                LastWaveInfo = WaveComposer.Describe(types);
+                director.Log(string.Format("PCG R{0} W{1}: budget {2} (base {3} x D {4:0.00}, {5}) -> {6}", roomNumber, WaveIndex + 1, budget,
+                    WaveComposer.BaseBudget(waves, WaveIndex), DifficultyParams.D, stance, LastWaveInfo));
+            }
+            else
+            {
+                types = DesignWave(waves[WaveIndex]);
+                LastWaveBudget = WaveComposer.BaseBudget(waves[WaveIndex]);
+                LastWaveInfo = WaveComposer.Describe(types) + "  (desain, PCG OFF)";
+            }
+
+            int threat = 0;
+            foreach (EnemyType t in types)
+                threat += WaveComposer.Cost(t);
+            director.BeginWindow(roomNumber, WaveIndex, threat, types.Count);
+            yield return StartCoroutine(SpawnWave(types, pcg ? rng : null));
             while (alive.Count > 0 || pendingSpawns > 0)
             {
                 alive.RemoveAll(e => e == null);
                 yield return null;
             }
+            director.EndWindow();
+            if (skipRemainingWaves)
+                break;
         }
 
         yield return new WaitForSeconds(0.35f);
         Clear();
     }
 
-    private IEnumerator SpawnWave(Wave wave)
+    private static List<EnemyType> DesignWave(Wave wave)
     {
         List<EnemyType> types = new List<EnemyType>();
         foreach (SpawnEntry entry in wave.entries)
@@ -169,18 +267,35 @@ public class RoomController : MonoBehaviour
             for (int i = 0; i < entry.count; i++)
                 types.Add(entry.type);
         }
+        return types;
+    }
 
+    // rng null = PCG OFF: titik spawn rancangan (spawnPoints) seperti versi ETS.
+    private IEnumerator SpawnWave(List<EnemyType> types, System.Random rng)
+    {
+        // PCG spawn: sel acak NavGrid yang walkable, terjangkau dari pemain, dan >= MinSpawnDistance.
+        Vector3 player = PlayerController.I.transform.position;
+        bool[] reachable = rng != null ? Grid.FloodFill(player) : null;
+        lastSpawns.Clear();
+        lastSpawnOrigin = player;
+        lastSpawnRadius = DifficultyParams.MinSpawnDistance;
+
+        // DDA -> spawn timing: lama portal terlihat sebelum musuh muncul (PCG OFF tetap 0.75 detik).
+        float telegraph = rng != null ? DifficultyParams.SpawnTelegraph : 0.75f;
         List<Vector3> positions = new List<Vector3>();
         foreach (EnemyType type in types)
         {
-            Vector3 pos = PickSpawnPoint(positions);
+            Vector3 pos;
+            if (rng == null || !RoomGenerator.PickSpawnPoint(this, reachable, player, lastSpawnRadius, positions, rng, out pos))
+                pos = PickSpawnPoint(positions);
             positions.Add(pos);
-            Telegraph.Spawn(pos, 0.95f, 0.75f, PortalColor);
+            lastSpawns.Add(pos);
+            Telegraph.Spawn(pos, 0.95f, telegraph, PortalColor);
             pendingSpawns++;
         }
         AudioManager.Sfx("spawn", 0.55f);
 
-        yield return new WaitForSeconds(0.75f);
+        yield return new WaitForSeconds(telegraph);
 
         for (int i = 0; i < types.Count; i++)
         {
@@ -243,9 +358,16 @@ public class RoomController : MonoBehaviour
         if (e == null)
             return;
         e.Room = this;
-        float hp = (e.IsBoss ? 1f : healthMultiplier) * GameSettings.EnemyHealthMultiplier;
-        float dmg = (e.IsBoss ? 1f : damageMultiplier) * GameSettings.EnemyDamageMultiplier;
+        // DDA: stat musuh ikut difficulty (HP x D, damage x Lerp(1,D,0.5), speed x Lerp(1,D,0.25)),
+        // dan parameter Game AI (cooldown, jarak pandang) diatur di ApplyDirector.
+        // Boss Golem sengaja TIDAK diskalakan: klimaks dengan tantangan tetap (seperti desain progress #1).
+        float ddaHp = e.IsBoss ? 1f : DifficultyParams.EnemyHealth;
+        float ddaDmg = e.IsBoss ? 1f : DifficultyParams.EnemyDamage;
+        float hp = (e.IsBoss ? 1f : healthMultiplier) * GameSettings.EnemyHealthMultiplier * ddaHp;
+        float dmg = (e.IsBoss ? 1f : damageMultiplier) * GameSettings.EnemyDamageMultiplier * ddaDmg;
         e.ApplyRoomScaling(hp, dmg);
+        if (!e.IsBoss)
+            e.ApplyDirector(DifficultyParams.EnemySpeed, DifficultyParams.CooldownDivisor, DifficultyParams.SightMultiplier);
         if (!alive.Contains(e))
             alive.Add(e);
     }
@@ -268,6 +390,13 @@ public class RoomController : MonoBehaviour
         AudioManager.Sfx("room_clear", 0.9f);
         GameManager.I.OnRoomCleared(this);
         SpawnReward();
+
+        // DDA -> PCG: ruangan berikutnya disusun ulang dengan jumlah cover sesuai difficulty terbaru.
+        foreach (RoomController next in GameManager.I.Rooms)
+        {
+            if (next != null && next.roomNumber == roomNumber + 1)
+                next.GenerateLayout();
+        }
     }
 
     private void SpawnReward()

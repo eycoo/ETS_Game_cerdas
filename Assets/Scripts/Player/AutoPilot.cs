@@ -29,6 +29,10 @@ public class AutoPilot : MonoBehaviour
     private float objectiveTimer;
     private Vector3 objective;
     private bool hasObjective;
+    private Vector3 stuckAnchor;
+    private float stuckSince;
+    private Vector3 escapeDir;
+    private float escapeUntil;
     private readonly List<Vector3> path = new List<Vector3>();
     private int pathIndex;
     private float repathTimer;
@@ -38,11 +42,15 @@ public class AutoPilot : MonoBehaviour
     // Mode uji "mirip manusia": keputusan hanya tiap 0,3 detik, tanpa dash,
     // dan proyektil baru diperhatikan dari jarak dekat. Dipakai untuk memperkirakan kesulitan.
     public static bool HumanLike;
+    // EAS: profil "pemula" untuk menguji DDA (reaksi 0,55 detik, proyektil baru terlihat
+    // dari jarak 2,2 unit, dan lebih ragu berhenti untuk menyerang). Mengaktifkan HumanLike juga.
+    public static bool Novice;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
         HumanLike = false;
+        Novice = false;
     }
 
     public string Mode { get; private set; } = "";
@@ -96,12 +104,13 @@ public class AutoPilot : MonoBehaviour
                 CapyInput.MoveOverride = lastDecision;
                 return;
             }
-            decisionTimer = 0.3f;
+            decisionTimer = Novice ? 0.55f : 0.3f;
         }
 
         Vector3 pos = player.transform.position;
         bool enemies = AnyEnemy();
         UpdateObjective(enemies);
+        TrackProgress();
 
         float hereDanger = Danger(pos);
         float bestScore = float.MinValue;
@@ -109,7 +118,23 @@ public class AutoPilot : MonoBehaviour
 
         Vector3 goalDir = Vector3.zero;
         if (!enemies && hasObjective)
+        {
             goalDir = NextWaypoint(pos);
+            // Anti-buntu: terjepit di celah prop (A* gagal, jalan lurus menabrak) -> arah acak sebentar.
+            if (CapyMath.FlatDistance(pos, stuckAnchor) > 0.4f)
+            {
+                stuckAnchor = pos;
+                stuckSince = Time.time;
+            }
+            else if (Time.time - stuckSince > 2f)
+            {
+                escapeDir = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+                escapeUntil = Time.time + 0.8f;
+                stuckSince = Time.time;
+            }
+            if (Time.time < escapeUntil)
+                goalDir = escapeDir;
+        }
 
         for (int i = 0; i < Directions; i++)
         {
@@ -134,8 +159,11 @@ public class AutoPilot : MonoBehaviour
             }
         }
 
-        // Pilihan diam: bertahan di posisi sambil menyerang. Lebih menarik jika ada musuh dan posisi sekarang aman.
-        stayScore = enemies ? 1.2f - hereDanger * 1.2f + KeepRangeBonus(pos) : -10f;
+        // Pilihan diam: menyerang. Lebih menarik jika ada musuh dan posisi sekarang aman.
+        stayScore = enemies ? 1.2f - hereDanger * 1.2f + KeepRangeBonus(pos) - (Novice ? 0.6f : 0f) : -10f;
+        // Buntu (6 detik tidak ada serangan yang kena): jangan diam, cari posisi lain.
+        if (enemies && Time.time - lastProgress > 6f)
+            stayScore -= 3f;
         if (!enemies && !hasObjective)
             stayScore = 0f;
 
@@ -192,7 +220,7 @@ public class AutoPilot : MonoBehaviour
         {
             if (pr == null)
                 continue;
-            if (HumanLike && CapyMath.FlatDistance(pr.transform.position, player.transform.position) > 4f)
+            if (HumanLike && CapyMath.FlatDistance(pr.transform.position, player.transform.position) > (Novice ? 2.2f : 4f))
                 continue;
             Vector3 a = pr.transform.position.Flat();
             Vector3 b = a + pr.Direction * pr.Speed * 0.7f;
@@ -225,6 +253,27 @@ public class AutoPilot : MonoBehaviour
     }
 
     // Skor kecil untuk berada di jarak serang yang nyaman (tidak terlalu dekat, tidak terlalu jauh).
+    // Waktu terakhir ada musuh yang terkena serangan (atau belum ada musuh). Dipakai mendeteksi buntu.
+    private float lastProgress;
+
+    private void TrackProgress()
+    {
+        bool any = false;
+        float latest = -100f;
+        for (int i = 0; i < EnemyBase.Active.Count; i++)
+        {
+            EnemyBase e = EnemyBase.Active[i];
+            // Hanya musuh yang bisa diserang (boss yang masih tidur tidak dihitung).
+            if (e != null && e.IsTargetable)
+            {
+                any = true;
+                latest = Mathf.Max(latest, e.LastHitTime);
+            }
+        }
+        // Tanpa musuh = tidak buntu. Dengan musuh = progres terakhir adalah serangan terakhir yang kena.
+        lastProgress = any ? Mathf.Max(lastProgress, latest) : Time.time;
+    }
+
     private float KeepRangeBonus(Vector3 p)
     {
         EnemyBase target = EnemyBase.FindNearest(p, 30f, null);
@@ -232,7 +281,15 @@ public class AutoPilot : MonoBehaviour
             return 0f;
         float d = CapyMath.FlatDistance(p, target.transform.position);
         float ideal = target.IsBoss ? 7f : 5f;
-        return -Mathf.Abs(d - ideal) * 0.12f;
+        // Seperti pemain manusia: cari posisi yang punya garis pandang ke musuh (tebasan tidak
+        // menembus cover PCG). Jika musuh lama tidak terkena (bersembunyi), dekati sampai 2,5 m.
+        bool stalled = Time.time - lastProgress > 6f;
+        if (stalled && !target.IsBoss)
+            ideal = 2.5f;
+        float score = -Mathf.Abs(d - ideal) * (stalled ? 0.25f : 0.12f);
+        if (!CapyMath.HasLineOfSight(p + Vector3.up * 0.8f, target.transform.position + Vector3.up * 0.8f, 0.2f))
+            score -= stalled ? 1.2f : 0.6f;
+        return score;
     }
 
     private static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b)

@@ -109,6 +109,7 @@ public static class CapySceneBuilder
         DecorateLibrary(rooms[3].transform, sizes[3], library);
         DecorateCave(rooms[4].transform, sizes[4], cave);
         GameObject boss = DecorateThrone(rooms[5].transform, sizes[5], throne, db);
+        BuildTestLab(level, stone);
 
         Physics.SyncTransforms();
 
@@ -194,6 +195,45 @@ public static class CapySceneBuilder
 
         EnsureFolder("Assets/Scenes");
         EditorSceneManager.SaveScene(scene, GameScenePath);
+    }
+
+    // AI Test Lab: arena tertutup di samping dungeon (tidak terhubung) untuk uji AI otomatis.
+    // Tata letak obstacle harus sama dengan posisi yang dipakai AITestLab.cs.
+    public static readonly Vector3 TestLabCenter = new Vector3(40f, 0f, 20f);
+
+    private static void BuildTestLab(Transform level, Texture2D stone)
+    {
+        Vector2 size = new Vector2(20f, 16f);
+        Theme lab = MakeTheme("Lab", new Color(0.45f, 0.5f, 0.58f), new Color(0.4f, 0.44f, 0.52f), CapyArt.StoneDark, new Color(0.75f, 0.9f, 1f), new Color(0.6f, 0.85f, 1f), stone);
+        Texture2D floorTex = AssetDatabase.LoadAssetAtPath<Texture2D>(CapyTextures.TexFolder + "/Floor_Barracks.png");
+        lab.floor = Tiled("Floor_Lab", floorTex, size, 5f);
+
+        Transform root = new GameObject("AITestLab").transform;
+        root.SetParent(level, false);
+        root.position = TestLabCenter;
+        Door s, n;
+        BuildShell(root, size, lab, false, false, out s, out n);
+
+        Transform d = Group("Obstacles", root, Vector3.zero).transform;
+        LabBlock(d, "CoverBlock", new Vector3(-4f, 0f, 0f), new Vector3(2f, 2.4f, 2f), lab);
+        LabBlock(d, "LongWall", new Vector3(4f, 0f, -1f), new Vector3(1f, 2.4f, 9f), lab);
+        CapyArt.Brazier(d, new Vector3(-8.6f, 0f, -6.6f), lab.torch, 0.8f);
+        CapyArt.Brazier(d, new Vector3(8.6f, 0f, 6.6f), lab.torch, 0.8f);
+
+        RoomController rc = root.gameObject.AddComponent<RoomController>();
+        rc.size = size;
+        rc.roomNumber = 99;
+        rc.roomName = "AI Test Lab";
+        rc.themeColor = new Color(0.6f, 0.85f, 1f);
+        rc.testRoom = true;
+    }
+
+    private static void LabBlock(Transform parent, string name, Vector3 pos, Vector3 size, Theme theme)
+    {
+        GameObject g = Group(name, parent, pos);
+        Part(PrimitiveType.Cube, "Body", g.transform, new Vector3(0f, size.y * 0.5f, 0f), size, theme.wall);
+        Part(PrimitiveType.Cube, "Cap", g.transform, new Vector3(0f, size.y + 0.08f, 0f), new Vector3(size.x + 0.2f, 0.16f, size.z + 0.2f), theme.cap);
+        CapyArt.Obstacle(g, new Vector3(0f, size.y * 0.5f, 0f), size);
     }
 
     private static Wave W(params SpawnEntry[] entries)

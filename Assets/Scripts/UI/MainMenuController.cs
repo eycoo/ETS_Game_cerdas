@@ -70,21 +70,23 @@ public class MainMenuController : MonoBehaviour
         tagline.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -470f), new Vector2(900f, 50f));
 
         playButton = UIFactory.Button(main, "Play", "PLAY", UIFactory.Orange, Play, new Vector2(460f, 104f), 56);
-        playButton.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -585f), new Vector2(460f, 104f));
-        Button difficulty = UIFactory.Button(main, "Difficulty", "", new Color(0.24f, 0.62f, 0.55f), CycleDifficulty, new Vector2(460f, 68f), 32);
-        difficulty.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -683f), new Vector2(460f, 68f));
+        playButton.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -570f), new Vector2(460f, 100f));
+        Button difficulty = UIFactory.Button(main, "Difficulty", "", new Color(0.24f, 0.62f, 0.55f), CycleDifficulty, new Vector2(460f, 64f), 30);
+        difficulty.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -660f), new Vector2(460f, 64f));
         difficultyLabel = difficulty.GetComponentInChildren<Text>();
         difficultyLabel.text = "MODE: " + GameSettings.DifficultyName;
-        Button how = UIFactory.Button(main, "HowTo", "HOW TO PLAY", new Color(0.36f, 0.56f, 0.95f), () => ShowHowTo(true), new Vector2(460f, 80f), 38);
-        how.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -772f), new Vector2(460f, 80f));
-        Button quit = UIFactory.Button(main, "Quit", "QUIT", new Color(0.55f, 0.38f, 0.8f), Quit, new Vector2(460f, 80f), 38);
-        quit.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -862f), new Vector2(460f, 80f));
+        Button lab = UIFactory.Button(main, "AITestLab", "AI TEST LAB", new Color(0.85f, 0.45f, 0.3f), OpenTestLab, new Vector2(460f, 64f), 30);
+        lab.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -734f), new Vector2(460f, 64f));
+        Button how = UIFactory.Button(main, "HowTo", "HOW TO PLAY", new Color(0.36f, 0.56f, 0.95f), () => ShowHowTo(true), new Vector2(460f, 64f), 30);
+        how.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -808f), new Vector2(460f, 64f));
+        Button quit = UIFactory.Button(main, "Quit", "QUIT", new Color(0.55f, 0.38f, 0.8f), Quit, new Vector2(460f, 64f), 30);
+        quit.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -882f), new Vector2(460f, 64f));
 
         float best = PlayerPrefs.GetFloat(GameManager.BestTimeKey, 0f);
         Text bestText = UIFactory.Text(main, "Best", best > 0f ? "Best clear time  " + CapyMath.FormatTime(best) : "No clear yet. Be the first!", 28, new Color(1f, 0.85f, 0.45f), TextAnchor.MiddleCenter, true, 2f);
-        bestText.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -945f), new Vector2(700f, 40f));
+        bestText.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -955f), new Vector2(700f, 40f));
 
-        Text footer = UIFactory.Text(main, "Footer", "Game Cerdas ITS  -  Farras  -  Mumtaz  -  Kayla", 24, new Color(0.85f, 0.82f, 0.95f, 0.85f), TextAnchor.LowerRight, false, 1.5f);
+        Text footer = UIFactory.Text(main, "Footer", "Game Cerdas ITS  -  ETS Topic 3: Dungeon Hunter  -  Farras  -  Mumtaz  -  Kayla", 24, new Color(0.85f, 0.82f, 0.95f, 0.85f), TextAnchor.LowerRight, false, 1.5f);
         footer.rectTransform.Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-30f, 24f), new Vector2(900f, 36f));
 
         BuildHowTo(root);
@@ -131,12 +133,13 @@ public class MainMenuController : MonoBehaviour
         string right =
             "<color=#FFB347>SMART ENEMIES</color>\n" +
             "<color=#8CFF73>Slime</color>  Steering: seek + separation, splits in two\n" +
-            "<color=#FFD966>Skeleton</color>  Finite State Machine + A* pathfinding\n" +
-            "<color=#FFC266>Archer</color>  FSM: reposition, aim (red laser), shoot\n" +
+            "<color=#FFD966>Skeleton</color>  FSM + A*: sees, hears, remembers\n" +
+            "<color=#FFC266>Archer</color>  FSM: picks firing spots, keeps distance\n" +
             "<color=#D9A6FF>Wizard</color>  Behavior Tree: teleport, summon, cast\n" +
             "<color=#BF8CFF>Eye Bat</color>  Flocking (Boids), swoops at you\n" +
             "<color=#80E6FF>Golem King</color>  Behavior Tree boss, 2 phases\n\n" +
             "<color=#FFB347>TIPS</color>\n" +
+            "Moving is silent. Slashing makes noise!\n" +
             "Red zones on the floor = incoming attack.\n" +
             "Dash through shockwaves and arrows.\n" +
             "A Golem that charges into a wall gets stunned!";
@@ -175,6 +178,17 @@ public class MainMenuController : MonoBehaviour
         if (loading)
             return;
         loading = true;
+        AudioManager.Sfx("select");
+        StartCoroutine(FadeRoutine(0f, 1f, 0.6f, () => SceneManager.LoadScene(GameManager.GameSceneName)));
+    }
+
+    // Membuka scene game dalam mode uji AI otomatis (lihat AITestLab).
+    private void OpenTestLab()
+    {
+        if (loading)
+            return;
+        loading = true;
+        AITestLab.Requested = true;
         AudioManager.Sfx("select");
         StartCoroutine(FadeRoutine(0f, 1f, 0.6f, () => SceneManager.LoadScene(GameManager.GameSceneName)));
     }

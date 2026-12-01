@@ -29,6 +29,7 @@ public class Projectile : MonoBehaviour
     private int burn;
     private float age;
     private bool launched;
+    private bool countedHit;
     private Vector3 baseScale;
 
     public Vector3 Direction => direction;
@@ -130,6 +131,12 @@ public class Projectile : MonoBehaviour
             info.burnLevel = burn;
             e.TakeDamage(info);
             hits.Add(e);
+            // Akurasi DDA: satu tembakan dihitung kena sekali saja walau menembus/memantul.
+            if (!countedHit)
+            {
+                countedHit = true;
+                AIDirector.NotifyHit();
+            }
 
             if (pierce > 0)
             {

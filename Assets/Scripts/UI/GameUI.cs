@@ -373,6 +373,13 @@ public class GameUI : MonoBehaviour
             return;
         }
 
+        if (room.testRoom)
+        {
+            roomText.text = room.roomName.ToUpper();
+            roomSubText.text = "Automated AI tests running";
+            return;
+        }
+
         roomText.text = "ROOM " + room.roomNumber + " / 5   " + room.roomName.ToUpper();
         if (room.State == RoomController.RoomState.Active)
         {

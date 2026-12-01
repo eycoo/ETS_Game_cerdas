@@ -4,6 +4,8 @@ using UnityEngine;
 
 // Dasar semua musuh: darah, kilatan saat terkena, knockback, efek terbakar, mati + jatuhkan XP,
 // dan animasi muncul. Setiap jenis musuh hanya perlu mengisi Think() dengan teknik AI-nya.
+// Musuh yang memakai Perception (penglihatan, pendengaran, memori) diperbarui di sini
+// sebelum Think(), lalu Think() memutuskan aksi dari apa yang ia lihat atau ingat.
 public abstract class EnemyBase : MonoBehaviour
 {
     public static readonly List<EnemyBase> Active = new List<EnemyBase>();
@@ -41,6 +43,14 @@ public abstract class EnemyBase : MonoBehaviour
     public abstract string AIState { get; }
     public virtual Color AIColor => new Color(0.6f, 0.9f, 1f);
 
+    public Perception Perception { get; private set; }
+    protected virtual bool UsesPerception => false;
+    // DDA -> taktik: radius berbagi info (shared alert) ikut stance (Defensive 6 m, Balanced 9 m, Aggressive 13 m).
+    protected virtual float AlertShareRadius => TacticsDirector.AlertShareRadius;
+
+    // Untuk AI Test Lab: persepsi tetap berjalan tetapi musuh tidak bergerak/berpikir.
+    public bool TestHold { get; set; }
+
     protected Rigidbody rb;
     protected Vector3 desiredVelocity;
     protected Vector3 knockbackVelocity;
@@ -76,6 +86,12 @@ public abstract class EnemyBase : MonoBehaviour
             visualRoot = transform;
         baseVisualScale = visualRoot.localScale;
         Health = maxHealth;
+
+        if (UsesPerception)
+        {
+            Perception = new Perception();
+            ConfigurePerception(Perception);
+        }
 
         if (rb != null)
         {
@@ -179,11 +195,147 @@ public abstract class EnemyBase : MonoBehaviour
             return;
         }
 
+        if (Perception != null)
+            UpdatePerception();
+
+        if (TestHold)
+        {
+            desiredVelocity = Vector3.zero;
+            IdleAnimation(Time.deltaTime);
+            return;
+        }
+
         Think(Time.deltaTime);
         TouchDamage();
     }
 
     protected abstract void Think(float dt);
+
+    protected virtual void ConfigurePerception(Perception p)
+    {
+    }
+
+    // ------------------------------------------------------------------ perception
+
+    private void UpdatePerception()
+    {
+        Awareness before = Perception.State;
+        Perception.Tick(transform.position, Forward, Player.transform.position);
+        if (Perception.JustSpotted)
+        {
+            WorldUI.Mark(transform, healthBarHeight + 0.7f, "!", new Color(1f, 0.3f, 0.25f));
+            ShareAlert();
+        }
+        else if (before != Awareness.Unaware && Perception.State == Awareness.Unaware)
+        {
+            WorldUI.Mark(transform, healthBarHeight + 0.7f, "...", new Color(0.85f, 0.85f, 0.85f));
+        }
+    }
+
+    // Shared alert: musuh yang baru melihat Capy memberi tahu teman di dekatnya (satu ruangan).
+    private void ShareAlert()
+    {
+        Vector3 pos = transform.position;
+        float r2 = AlertShareRadius * AlertShareRadius;
+        for (int i = 0; i < Active.Count; i++)
+        {
+            EnemyBase other = Active[i];
+            if (other == null || other == this || !other.IsAlive || other.Perception == null || other.Room != Room)
+                continue;
+            if (other.Perception.State == Awareness.Alert || CapyMath.FlatDistanceSq(pos, other.transform.position) > r2)
+                continue;
+            bool wasUnaware = other.Perception.State == Awareness.Unaware;
+            other.Perception.ReceiveAlert(Player.transform.position);
+            Noise.RecordAlert(pos, other);
+            if (wasUnaware)
+                WorldUI.Mark(other.transform, other.healthBarHeight + 0.7f, "!", new Color(1f, 0.6f, 0.2f));
+        }
+    }
+
+    public void HearNoise(Vector3 source)
+    {
+        if (Perception == null || isDead || IsSpawning)
+            return;
+        bool wasUnaware = Perception.State == Awareness.Unaware;
+        Perception.Hear(source);
+        if (wasUnaware && Perception.State == Awareness.Suspicious)
+            WorldUI.Mark(transform, healthBarHeight + 0.7f, "?", new Color(1f, 0.9f, 0.3f));
+    }
+
+    // Posisi yang dikejar: Capy jika terlihat, jika tidak posisi terakhir yang diingat.
+    protected Vector3 TargetPosition
+    {
+        get
+        {
+            if (Perception == null || Perception.CanSee || !Perception.HasMemory)
+                return Player.transform.position;
+            return Perception.LastKnownPosition;
+        }
+    }
+
+    public void DrawPerceptionDebug()
+    {
+        if (Perception == null)
+            return;
+
+        Perception p = Perception;
+        Vector3 pos = transform.position + Vector3.up * 0.09f;
+        Color c = p.StateColor;
+        Color edge = c.WithAlpha(0.55f);
+
+        if (p.viewAngle >= 360f)
+        {
+            AIDebugDraw.Circle(pos, p.viewDistance, edge, 0.05f, 48);
+        }
+        else
+        {
+            float half = p.viewAngle * 0.5f;
+            Vector3 fwd = Forward;
+            Vector3 left = Quaternion.Euler(0f, -half, 0f) * fwd;
+            Vector3 right = Quaternion.Euler(0f, half, 0f) * fwd;
+            AIDebugDraw.Line(pos, pos + left * p.viewDistance, edge, 0.05f);
+            AIDebugDraw.Line(pos, pos + right * p.viewDistance, edge, 0.05f);
+            int steps = 18;
+            Vector3 prev = pos + left * p.viewDistance;
+            for (int i = 1; i <= steps; i++)
+            {
+                Vector3 d = Quaternion.Euler(0f, -half + p.viewAngle * i / steps, 0f) * fwd;
+                Vector3 q = pos + d * p.viewDistance;
+                AIDebugDraw.Line(prev, q, edge, 0.05f);
+                prev = q;
+            }
+            AIDebugDraw.Circle(pos, p.closeSense, c.WithAlpha(0.25f), 0.03f, 24);
+        }
+
+        if (p.CanSee)
+        {
+            AIDebugDraw.Line(pos, Player.transform.position + Vector3.up * 0.09f, new Color(1f, 0.3f, 0.25f, 0.8f), 0.06f);
+        }
+        else if (p.HasMemory)
+        {
+            Vector3 lkp = p.LastKnownPosition + Vector3.up * 0.1f;
+            float s = 0.35f;
+            Color mc = new Color(1f, 0.6f, 0.2f, 0.95f);
+            AIDebugDraw.Line(lkp + new Vector3(-s, 0f, -s), lkp + new Vector3(s, 0f, s), mc, 0.08f);
+            AIDebugDraw.Line(lkp + new Vector3(-s, 0f, s), lkp + new Vector3(s, 0f, -s), mc, 0.08f);
+            AIDebugDraw.Circle(lkp, 0.55f + Mathf.Sin(Time.time * 6f) * 0.08f, mc, 0.05f, 20);
+            AIDebugDraw.Line(pos, lkp, mc.WithAlpha(0.45f), 0.04f);
+        }
+    }
+
+    // ------------------------------------------------------------------ bantuan AI Test Lab
+
+    public void TestFace(Vector3 dir)
+    {
+        dir = dir.Flat();
+        if (dir.sqrMagnitude > 0.0001f)
+            visualRoot.rotation = Quaternion.LookRotation(dir.normalized);
+    }
+
+    public void TestSetHealth(float value)
+    {
+        Health = Mathf.Clamp(value, 1f, maxHealth);
+    }
 
     protected virtual void IdleAnimation(float dt)
     {
@@ -244,6 +396,8 @@ public abstract class EnemyBase : MonoBehaviour
                 burnLevel = Mathf.Max(burnLevel, info.burnLevel);
                 burnUntil = Time.time + 2.2f;
             }
+            if (Perception != null && PlayerController.I != null)
+                Perception.OnDamaged(PlayerController.I.transform.position);
             OnHit(info);
         }
 
@@ -265,6 +419,29 @@ public abstract class EnemyBase : MonoBehaviour
         Health = maxHealth;
         contactDamage *= damageMultiplier;
         damageScale = damageMultiplier;
+    }
+
+    // DDA -> Game AI: dipanggil RoomController setelah ApplyRoomScaling, sebelum musuh mulai berpikir.
+    // speed dikali, cooldown dibagi, jarak pandang (Perception.viewDistance) dikali. Tiap AI mengatur cooldown-nya sendiri.
+    public float CooldownDivisor { get; private set; } = 1f;
+    public float SightMultiplier { get; private set; } = 1f;
+    private bool directed;
+
+    public void ApplyDirector(float speedMultiplier, float cooldownDivisor, float sightMultiplier)
+    {
+        if (directed)
+            return;
+        directed = true;
+        moveSpeed *= speedMultiplier;
+        CooldownDivisor = Mathf.Max(0.1f, cooldownDivisor);
+        SightMultiplier = sightMultiplier;
+        if (Perception != null)
+            Perception.viewDistance *= sightMultiplier;
+        ApplyAIScaling(CooldownDivisor, SightMultiplier);
+    }
+
+    protected virtual void ApplyAIScaling(float cooldownDivisor, float sightMultiplier)
+    {
     }
 
     public void Kill()
@@ -391,7 +568,8 @@ public abstract class EnemyBase : MonoBehaviour
             XPGem.Spawn(transform.position, v);
         }
 
-        if (Random.value < yuzuDropChance)
+        // DDA -> bantuan: peluang heal naik hingga 3x saat difficulty < 1.
+        if (Random.value < yuzuDropChance * DifficultyParams.YuzuDropMultiplier)
             YuzuPickup.Spawn(transform.position);
     }
 

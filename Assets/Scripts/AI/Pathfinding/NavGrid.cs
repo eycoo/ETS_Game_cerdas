@@ -230,6 +230,82 @@ public class NavGrid
         return true;
     }
 
+    // ---------------------------------------------------------------- BFS (validasi PCG, P10)
+
+    // Flood fill 4 arah dari sel terdekat yang bisa dilewati. Null kalau titik awal terkurung.
+    public bool[] FloodFill(Vector3 from)
+    {
+        int sx, sy;
+        WorldToCell(from, out sx, out sy);
+        if (!NearestWalkable(ref sx, ref sy, 6))
+            return null;
+
+        bool[] reached = new bool[Width * Height];
+        Queue<int> queue = new Queue<int>();
+        int start = sy * Width + sx;
+        reached[start] = true;
+        queue.Enqueue(start);
+        while (queue.Count > 0)
+        {
+            int cur = queue.Dequeue();
+            int cx = cur % Width;
+            int cy = cur / Width;
+            for (int k = 0; k < 4; k++)
+            {
+                int nx = cx + DX[k];
+                int ny = cy + DY[k];
+                if (!IsWalkable(nx, ny))
+                    continue;
+                int n = ny * Width + nx;
+                if (reached[n])
+                    continue;
+                reached[n] = true;
+                queue.Enqueue(n);
+            }
+        }
+        return reached;
+    }
+
+    // True kalau ada sel terjangkau dalam radius (sel) dari titik p.
+    public bool IsReached(bool[] reached, Vector3 p, int radius)
+    {
+        int px, py;
+        WorldToCell(p, out px, out py);
+        for (int dy = -radius; dy <= radius; dy++)
+        {
+            for (int dx = -radius; dx <= radius; dx++)
+            {
+                int x = px + dx;
+                int y = py + dy;
+                if (x >= 0 && x < Width && y >= 0 && y < Height && reached[y * Width + x])
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    public int CountReached(bool[] reached)
+    {
+        int n = 0;
+        for (int i = 0; i < reached.Length; i++)
+        {
+            if (reached[i])
+                n++;
+        }
+        return n;
+    }
+
+    public int WalkableCount()
+    {
+        int n = 0;
+        for (int i = 0; i < walkable.Length; i++)
+        {
+            if (walkable[i])
+                n++;
+        }
+        return n;
+    }
+
     // Memilih sel bisa-dilewati dengan skor tertinggi dari sejumlah sampel acak.
     public bool BestPoint(System.Func<Vector3, float> score, int samples, out Vector3 best)
     {

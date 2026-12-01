@@ -12,14 +12,15 @@ public class YuzuPickup : MonoBehaviour
     private float verticalSpeed;
     private float height = 0.5f;
 
-    public static void Spawn(Vector3 pos)
+    // scatter = false dipakai PCG loot: posisi sudah divalidasi, jadi buah tidak boleh terpental.
+    public static void Spawn(Vector3 pos, bool scatter = true)
     {
         GameObject prefab = GameDatabase.I != null ? GameDatabase.I.yuzuHeal : null;
         if (prefab == null)
             return;
         GameObject go = Instantiate(prefab, new Vector3(pos.x, 0.5f, pos.z), Quaternion.identity);
         YuzuPickup y = go.GetComponent<YuzuPickup>();
-        Vector2 r = Random.insideUnitCircle.normalized * 1.5f;
+        Vector2 r = scatter ? Random.insideUnitCircle.normalized * 1.5f : Vector2.zero;
         y.velocity = new Vector3(r.x, 0f, r.y);
         y.verticalSpeed = 5f;
     }

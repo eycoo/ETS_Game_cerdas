@@ -60,6 +60,15 @@ public class BatAI : EnemyBase
     public override string AIState => state == State.Flock ? "BOIDS  " + neighbors.Count + " neighbors" : state.ToString().ToUpper();
     public override Color AIColor => new Color(0.75f, 0.55f, 1f);
 
+    // DDA -> Game AI: swoop lebih sering saat difficulty tinggi.
+    protected override void ApplyAIScaling(float cooldownDivisor, float sightMultiplier)
+    {
+        swoopCooldownMin /= cooldownDivisor;
+        swoopCooldownMax /= cooldownDivisor;
+        swoopCooldown /= cooldownDivisor;
+        maxSpeed *= DifficultyParams.EnemySpeed;
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetBats()
     {

@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ac12ddb948bed3478db6def8b3f8d9b, type: 3}
+  m_Name: PCGLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::PCGLibrary
+  themes:
+  - name: Garden
+    roomNumber: 1
+    props:
+    - name: Bush
+      prefab: {fileID: 8178069299158752079, guid: f759d687133ac1a45b7bf0d4cabe92d8, type: 3}
+      weight: 3
+      halfExtents: {x: 0.8, y: 0.5, z: 0.65}
+    - name: Rock
+      prefab: {fileID: 517624041139411913, guid: 3c3a4906098057245896c06ae462908c, type: 3}
+      weight: 2
+      halfExtents: {x: 0.61749995, y: 0.38, z: 0.5225}
+    - name: Mushroom
+      prefab: {fileID: 2820637197354223204, guid: b633a77e7dee9fa4a9a93ba521a32a4e, type: 3}
+      weight: 2
+      halfExtents: {x: 0.45499998, y: 0.65, z: 0.45499998}
+  - name: Barracks
+    roomNumber: 2
+    props:
+    - name: Crate
+      prefab: {fileID: 7154045240979441389, guid: a289c24b38d370d408f51378d87e09f0, type: 3}
+      weight: 3
+      halfExtents: {x: 0.55, y: 0.55, z: 0.55}
+    - name: Barrel
+      prefab: {fileID: 3043005313723050090, guid: 1e1353ad0a5e1344cab613ee17f5137d, type: 3}
+      weight: 2
+      halfExtents: {x: 0.4, y: 0.55, z: 0.4}
+    - name: Pillar
+      prefab: {fileID: 3095070229784640001, guid: 924c23215a38a5f49b268e474a1440a6, type: 3}
+      weight: 1
+      halfExtents: {x: 0.5, y: 1.3, z: 0.5}
+  - name: Library
+    roomNumber: 3
+    props:
+    - name: Bookshelf
+      prefab: {fileID: 4190600433263036306, guid: 00c6734ce0821a54d96a59463f839b61, type: 3}
+      weight: 2
+      halfExtents: {x: 1.2, y: 1.3, z: 0.35}
+    - name: CrystalPurple
+      prefab: {fileID: 2702674095304596956, guid: 42d24ae988664eb4a9d23664a99b3be7, type: 3}
+      weight: 1.5
+      halfExtents: {x: 0.45, y: 0.6, z: 0.45}
+    - name: Crate
+      prefab: {fileID: 8413087209287714160, guid: df54f7b19ed92654a96faff1151bf2b2, type: 3}
+      weight: 1
+      halfExtents: {x: 0.5, y: 0.5, z: 0.5}
+  - name: Cave
+    roomNumber: 4
+    props:
+    - name: Stalagmite
+      prefab: {fileID: 6233082368999684914, guid: cb95730d3929a9c4db5237f1c145d19f, type: 3}
+      weight: 3
+      halfExtents: {x: 0.45, y: 0.7263971, z: 0.45}
+    - name: Rock
+      prefab: {fileID: 8880180783643530537, guid: 751a9604a67801a43ab248e9608c005e, type: 3}
+      weight: 2
+      halfExtents: {x: 0.715, y: 0.44000003, z: 0.605}
+    - name: CrystalCyan
+      prefab: {fileID: 6850158625860522109, guid: c7f0fd08446bc9547924853bcf110682, type: 3}
+      weight: 1
+      halfExtents: {x: 0.45, y: 0.6, z: 0.45}
