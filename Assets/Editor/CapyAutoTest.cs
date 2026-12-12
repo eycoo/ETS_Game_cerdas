@@ -124,8 +124,8 @@ public static class CapyAutoTest
             roomStart = gm.Stats.time;
             roomDamageStart = gm.Stats.damageTaken;
             Write(string.Format("[t={0:0.0}] ENTER room {1} {2} lv={3} hp={4:0}", gm.Stats.time, room, gm.CurrentRoom.roomName, p.Level.Level, p.Health.Current));
-            Schedule(gm.Stats.time + (room == 5 ? 1.5f : 4.5f), "room" + room + "_a");
-            Schedule(gm.Stats.time + (room == 5 ? 9f : 12f), "room" + room + "_b");
+            Schedule(gm.Stats.time + (gm.CurrentRoom.isBossRoom ? 1.5f : 4.5f), "room" + room + "_a");
+            Schedule(gm.Stats.time + (gm.CurrentRoom.isBossRoom ? 9f : 12f), "room" + room + "_b");
         }
         if (lastRoom >= 0 && gm.CurrentRoom != null && gm.CurrentRoom.roomNumber == lastRoom && gm.CurrentRoom.State == RoomController.RoomState.Cleared && roomStart >= 0f)
         {

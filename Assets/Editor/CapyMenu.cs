@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -44,8 +45,11 @@ public static class CapyMenu
     [MenuItem("Capy Conquest/3. Build Windows Player")]
     public static void BuildWindows()
     {
+        List<string> scenes = new List<string> { CapySceneBuilder.MenuScenePath, CapySceneBuilder.GameScenePath };
+        if (File.Exists(CapyMLAgentSceneBuilder.ScenePath))
+            scenes.Add(CapyMLAgentSceneBuilder.ScenePath);
         BuildPlayerOptions opts = new BuildPlayerOptions();
-        opts.scenes = new[] { CapySceneBuilder.MenuScenePath, CapySceneBuilder.GameScenePath };
+        opts.scenes = scenes.ToArray();
         opts.locationPathName = BuildPath;
         opts.target = BuildTarget.StandaloneWindows64;
         opts.targetGroup = BuildTargetGroup.Standalone;
@@ -152,6 +156,7 @@ public static class CapyMenu
     private static void BuildContent(GameDatabase db)
     {
         CapyPrefabBuilder.BuildPrefabs(db);
+        CapyPCGBuilder.Build();
         GameObject player = CapyPrefabBuilder.PlayerPrefab();
         AssetDatabase.SaveAssets();
         CapySceneBuilder.BuildGameScene(db, player);
@@ -161,11 +166,14 @@ public static class CapyMenu
 
     private static void ConfigureProject(GameDatabase db)
     {
-        EditorBuildSettings.scenes = new[]
+        List<EditorBuildSettingsScene> buildScenes = new List<EditorBuildSettingsScene>
         {
             new EditorBuildSettingsScene(CapySceneBuilder.MenuScenePath, true),
             new EditorBuildSettingsScene(CapySceneBuilder.GameScenePath, true)
         };
+        if (File.Exists(CapyMLAgentSceneBuilder.ScenePath))
+            buildScenes.Add(new EditorBuildSettingsScene(CapyMLAgentSceneBuilder.ScenePath, true));
+        EditorBuildSettings.scenes = buildScenes.ToArray();
 
         PlayerSettings.productName = "Capy Conquest";
         PlayerSettings.companyName = "Kelompok Capy ITS";

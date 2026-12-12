@@ -62,6 +62,9 @@ public static class CapyPrefabBuilder
         db.wizard = WizardPrefab();
         db.bat = BatPrefab();
         db.golemBoss = GolemPrefab();
+        db.goblinRaider = GoblinRaiderPrefab();
+        db.goblinBomber = GoblinBomberPrefab();
+        db.goblinChief = GoblinChiefPrefab();
 
         EditorUtility.SetDirty(db);
         AssetDatabase.SaveAssets();
@@ -235,6 +238,54 @@ public static class CapyPrefabBuilder
         SetRef(ai, "awakeMaterial", CapyArt.CrystalCyan);
         SetRef(ai, "coreLight", coreLight);
         return SavePrefab(root, PrefabFolder + "/Enemies/GolemKing.prefab");
+    }
+
+    private static GameObject GoblinRaiderPrefab()
+    {
+        GameObject root = EnemyRoot("GoblinRaider", 0.48f, 1.55f, false, 1.5f);
+        Transform visual = CapyArt.GoblinRaider(root.transform);
+        CapyArt.BlobShadow(root.transform, 1.3f, false);
+        GoblinRaiderAI ai = root.AddComponent<GoblinRaiderAI>();
+        Stats(ai, "Goblin Raider", 40f, 4.9f, 11f, 3, 0.48f, 0.15f, 1.85f, new Color(0.45f, 0.78f, 0.28f), visual, 0.06f);
+        Transform body = visual.Find("Body");
+        SetRef(ai, "body", body);
+        SetRef(ai, "legL", body.Find("LegL"));
+        SetRef(ai, "legR", body.Find("LegR"));
+        SetRef(ai, "armL", body.Find("ArmL"));
+        SetRef(ai, "armR", body.Find("ArmR"));
+        return SavePrefab(root, PrefabFolder + "/Enemies/GoblinRaider.prefab");
+    }
+
+    private static GameObject GoblinBomberPrefab()
+    {
+        GameObject root = EnemyRoot("GoblinBomber", 0.48f, 1.6f, false, 1.4f);
+        Transform visual = CapyArt.GoblinBomber(root.transform);
+        CapyArt.BlobShadow(root.transform, 1.25f, false);
+        GoblinBomberAI ai = root.AddComponent<GoblinBomberAI>();
+        Stats(ai, "Goblin Bomber", 34f, 3.6f, 9f, 4, 0.48f, 0.1f, 1.95f, new Color(0.95f, 0.55f, 0.2f), visual, 0.07f);
+        Transform body = visual.Find("Body");
+        SetRef(ai, "body", body);
+        SetRef(ai, "legL", body.Find("LegL"));
+        SetRef(ai, "legR", body.Find("LegR"));
+        SetRef(ai, "armL", body.Find("ArmL"));
+        SetRef(ai, "armR", body.Find("ArmR"));
+        return SavePrefab(root, PrefabFolder + "/Enemies/GoblinBomber.prefab");
+    }
+
+    private static GameObject GoblinChiefPrefab()
+    {
+        GameObject root = EnemyRoot("GoblinChief", 0.85f, 2.75f, false, 10f);
+        Transform visual = CapyArt.GoblinChief(root.transform);
+        CapyArt.BlobShadow(root.transform, 2.3f, false);
+        GoblinChiefAI ai = root.AddComponent<GoblinChiefAI>();
+        Stats(ai, "Goblin Chief", 220f, 3.3f, 16f, 14, 0.85f, 0.75f, 3.15f, new Color(0.95f, 0.62f, 0.18f), visual, 0.25f);
+        Transform body = visual.Find("Body");
+        SetRef(ai, "body", body);
+        SetRef(ai, "legL", body.Find("LegL"));
+        SetRef(ai, "legR", body.Find("LegR"));
+        SetRef(ai, "armL", body.Find("ArmL"));
+        SetRef(ai, "armR", body.Find("ArmR"));
+        return SavePrefab(root, PrefabFolder + "/Enemies/GoblinChief.prefab");
     }
 
     // ================================================================== proyektil

@@ -521,6 +521,148 @@ public static class CapyArt
             null, null, true);
     }
 
+    // Helper untuk model OBJ/MTL baru (Goblin, GoblinBomber, GoblinChief, dan prop Goblin Mines).
+    public static Transform ImportedObjCharacter(Transform parent, string modelName, float targetHeight, float yawDeg = 0f)
+    {
+        Transform visual = Group("Visual", parent, Vector3.zero).transform;
+        Transform body = Group("Body", visual, Vector3.zero).transform;
+        GameObject src = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + "/" + modelName + ".obj");
+        if (src == null)
+        {
+            Debug.LogWarning("[CapyArt] Model OBJ tidak ditemukan: " + modelName);
+            Part(PrimitiveType.Capsule, "Fallback", body, new Vector3(0f, targetHeight * 0.5f, 0f), new Vector3(0.6f, targetHeight * 0.5f, 0.6f), HoodGreen);
+            return visual;
+        }
+        GameObject inst = Object.Instantiate(src);
+        inst.name = "Mesh";
+        inst.transform.SetParent(body, false);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localRotation = Quaternion.Euler(0f, yawDeg, 0f);
+        ApplyGlowOverrides(inst);
+        Bounds b = LocalBounds(body);
+        float s = b.size.y > 0.001f ? targetHeight / b.size.y : 1f;
+        inst.transform.localScale = Vector3.one * s;
+        inst.transform.localPosition = new Vector3(-b.center.x * s, -b.min.y * s, -b.center.z * s);
+        return visual;
+    }
+
+    public static GameObject ImportedObjProp(string modelName, float targetHeight, Vector3 colliderSize)
+    {
+        GameObject root = new GameObject(modelName);
+        GameObject src = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + "/" + modelName + ".obj");
+        if (src != null)
+        {
+            GameObject inst = Object.Instantiate(src);
+            inst.name = "Visual";
+            inst.transform.SetParent(root.transform, false);
+            ApplyGlowOverrides(inst);
+            Bounds b = LocalBounds(root.transform);
+            float s = b.size.y > 0.001f ? targetHeight / b.size.y : 1f;
+            inst.transform.localScale = Vector3.one * s;
+            inst.transform.localPosition = new Vector3(-b.center.x * s, -b.min.y * s, -b.center.z * s);
+        }
+        Obstacle(root, new Vector3(0f, colliderSize.y * 0.5f, 0f), colliderSize);
+        return root;
+    }
+
+    private static void ApplyGlowOverrides(GameObject go)
+    {
+        foreach (MeshRenderer r in go.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            Material[] mats = r.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null) continue;
+                string n = mats[i].name;
+                if (n.StartsWith("Glow_"))
+                {
+                    if (n.Contains("Red") || n.Contains("Eye")) mats[i] = RedEye;
+                    else if (n.Contains("Cyan")) mats[i] = CrystalCyan;
+                    else mats[i] = Flame;
+                    changed = true;
+                }
+            }
+            if (changed) r.sharedMaterials = mats;
+        }
+    }
+
+    public static Transform GoblinRaider(Transform parent)
+    {
+        Transform v = ImportedObjCharacter(parent, "Goblin", 1.55f, 0f);
+        Transform body = v.Find("Body");
+        GroupJointPivot(body, "LegL", "leg-1", "foot-1");
+        GroupJointPivot(body, "LegR", "leg1", "foot1");
+        GroupJointPivot(body, "ArmL", "arm-1", "hand-1", "rim", "shield", "boss", "plank_seam");
+        GroupJointPivot(body, "ArmR", "arm1", "hand1", "dagger_grip", "guard", "pommel", "blade");
+        return v;
+    }
+
+    public static Transform GoblinBomber(Transform parent)
+    {
+        Transform v = ImportedObjCharacter(parent, "GoblinBomber", 1.65f, 180f);
+        Transform body = v.Find("Body");
+        GroupJointPivot(body, "LegL", "Leg_2", "Foot_3");
+        GroupJointPivot(body, "LegR", "Leg_8", "Foot_9");
+        GroupJointPivot(body, "ArmL", "Arm_7");
+        GroupJointPivot(body, "ArmR", "Arm_13", "RaisedHand_25", "Bomb_26", "Fuse_27", "Glow_Fuse_28");
+        return v;
+    }
+
+    public static Transform GoblinChief(Transform parent)
+    {
+        Transform v = ImportedObjCharacter(parent, "GoblinChief", 2.75f, 180f);
+        Transform body = v.Find("Body");
+        GroupJointPivot(body, "LegL", "Leg_2", "Foot_3");
+        GroupJointPivot(body, "LegR", "Leg_8", "Foot_9");
+        GroupJointPivot(body, "ArmL", "Arm_7", "Pauldron_25", "Spike_26");
+        GroupJointPivot(body, "ArmR", "Arm_13", "Pauldron_27", "Spike_28", "HammerHandle_29", "HammerHead_30", "HammerBand_31", "Glow_Rune_32");
+        return v;
+    }
+
+    // Mengelompokkan sub-mesh OBJ ke pivot sendi (pinggul/bahu) agar kaki & tangan+senjata bisa dianimasikan prosedural.
+    private static void GroupJointPivot(Transform body, string pivotName, params string[] prefixes)
+    {
+        if (body == null) return;
+        List<Transform> matched = new List<Transform>();
+        foreach (MeshRenderer mr in body.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            string n = mr.gameObject.name;
+            for (int i = 0; i < prefixes.Length; i++)
+            {
+                if (n == prefixes[i] || n.StartsWith(prefixes[i]))
+                {
+                    matched.Add(mr.transform);
+                    break;
+                }
+            }
+        }
+        if (matched.Count == 0) return;
+
+        Bounds jb = new Bounds();
+        bool hasBounds = false;
+        foreach (Transform t in matched)
+        {
+            MeshFilter mf = t.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null) continue;
+            Bounds mb = mf.sharedMesh.bounds;
+            Matrix4x4 m = body.worldToLocalMatrix * t.localToWorldMatrix;
+            for (int c = 0; c < 8; c++)
+            {
+                Vector3 pt = m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents,
+                    new Vector3((c & 1) == 0 ? -1f : 1f, (c & 2) == 0 ? -1f : 1f, (c & 4) == 0 ? -1f : 1f)));
+                if (!hasBounds) { jb = new Bounds(pt, Vector3.zero); hasBounds = true; }
+                else jb.Encapsulate(pt);
+            }
+        }
+        if (!hasBounds) return;
+
+        Vector3 jointLocal = new Vector3(jb.center.x, jb.max.y - jb.size.y * 0.15f, jb.center.z);
+        Transform pivot = Group(pivotName, body, jointLocal).transform;
+        foreach (Transform t in matched)
+            t.SetParent(pivot, true);
+    }
+
     // Golem King (CrystalGolem): slot Glow_Core diganti material kristal supaya bisa berubah warna per fase.
     public static Transform Golem(Transform parent, out Renderer[] glow, out Light coreLight)
     {

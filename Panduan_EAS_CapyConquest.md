@@ -17,7 +17,8 @@ Dokumen ini menggantikan `Panduan_Video_Progress_EAS.md` (versi progress). Isiny
 | DDA mengubah > 1 parameter | Stat musuh (HP, damage, speed), PCG (budget wave, jumlah cover, jarak spawn, pool musuh, wave ekstra, yuzu), Game AI (cooldown, jarak pandang, taktik), drop heal | `DifficultyParams.cs`, `TacticsDirector.cs` |
 | Game AI decision making | Slime (Steering + Perception), Skeleton (FSM + Perception/Memory + A*), Archer (FSM + pemilihan posisi tembak), Wizard (Behavior Tree + Memory), Bat (Boids + FSM tukikan), Golem (Behavior Tree 2 fase), AutoPilot (Utility AI) | `Scripts/Enemies/*`, `Scripts/AI/Perception/*` |
 | DDA mengubah **perilaku** AI | Stance Defensive/Balanced/Aggressive: attack token (1/2/4 penyerang), Skeleton **Flee** saat HP rendah (40%/20%/tidak), **Hold** menunggu giliran, **Flanking** mengepung (Aggressive), Archer jarak jaga ×1.25/1/0.85 + crossfire, Wizard teleport lebih awal / summon +1, shared alert 6/9/13 m | `Scripts/Director/TacticsDirector.cs` |
-| ML (pengembangan) | Logistic regression memprediksi P(window berikutnya berat untuk pemain) dari 7 fitur window; dipakai sebagai rule prediktif di AI Director | `Scripts/ML/SkillModel.cs`, `DDADataset.cs`, `Tools/ml/train_skill_model.py` |
+| ML (pengembangan) | 2-Layer MLP (`7 → 16 ReLU → 1 Sigmoid`, Adam) memprediksi `P(struggle)` dari 7 fitur window (5-Fold Group CV acc `96.8%`, ROC-AUC `0.980`); dipakai sebagai rule prediktif di AI Director | `Scripts/ML/SkillModel.cs`, `DDADataset.cs`, `Tools/ml/train_skill_model.py` |
+| RL (pengembangan) | Unity ML-Agents (`CapyCollector`, PPO, 9 arena paralel, 17 obs / 2 continuous act), dilatih 250.048 step (reward `-1.13 → +2.03` mean / `3.17` final) dan dijalankan via `CapyCollector.onnx` (`InferenceOnly`) | `Scripts/MLAgents/CapyMLAgent.cs`, `Assets/Scenes/MLAgentArena.unity`, `Assets/MLModels/CapyCollector.onnx` |
 | Bukti/pengujian | AI Test Lab (uji perception/FSM/A* otomatis, PASS/FAIL), eksperimen AutoPilot DDA ON vs OFF + laporan grafik | `Scripts/Testing/AITestLab.cs`, `Editor/EASExperimentRunner.cs`, `Tools/eas_report.py` |
 
 **Alur integrasi:**
@@ -29,14 +30,15 @@ Dokumen ini menggantikan `Panduan_Video_Progress_EAS.md` (versi progress). Isiny
 
 | Tombol | Fungsi |
 |---|---|
-| `V` | AI Vision + panel **AI DIRECTOR**: indikator performa, P(struggle) ML, parameter turunan, taktik, grafik D, log |
+| `V` | AI Vision + panel **AI DIRECTOR**: indikator performa, P(struggle) ML, parameter turunan (termasuk spawn timing), taktik, grafik D, log |
+| `F5` / `F6` | Demo manual geser Difficulty `D − 0.15` / `D + 0.15` (memperlihatkan perpindahan Defensive / Balanced / Aggressive secara instan) |
 | `F7` | DDA on/off (OFF = D terkunci 1.00) |
 | `F8` | Model ML on/off (rule DDA tetap jalan) |
 | `F1` | God mode |
 | `F2` | Bunuh semua musuh di ruangan |
 | `F10` | AutoPilot |
 
-Menu utama: **AI TEST LAB** (uji AI otomatis). Menu editor: **Capy Conquest → 5. Run AI Test Lab**, **6. Run DDA Experiment (ON vs OFF)**, **7. Collect ML Dataset**.
+Menu utama: **AI TEST LAB** (uji AI otomatis) dan **ML-AGENTS RL** (membuka scene `MLAgentArena` Unity ML-Agents PPO). Menu editor: **Capy Conquest → 5. Run AI Test Lab**, **6. Run DDA Experiment (ON vs OFF)**, **7. Collect ML Dataset**, **8. Build ML-Agents Scene**, **9. Assign Latest Trained .onnx**.
 
 Log: `%USERPROFILE%\AppData\LocalLow\Kelompok Capy ITS\Capy Conquest\dda_log.txt` (log Director) dan `dda_dataset.csv` (data ML).
 
@@ -54,12 +56,12 @@ Log: `%USERPROFILE%\AppData\LocalLow\Kelompok Capy ITS\Capy Conquest\dda_log.txt
 
 | | |
 |---|---|
-| Input (fitur) | health, kill, damage, accuracy, hp_lost (HP hilang dalam window), duration/25, difficulty D saat itu |
-| Target | 1 jika window **berikutnya** berat: HP < 30%, DamageScore < 0.15, atau pemain mati |
-| Model | Logistic regression (numpy, bobot kelas seimbang, L2), fitur distandardisasi |
-| Data | Eksperimen AutoPilot (expert/human/novice, beberapa seed, DDA ON dan OFF) |
-| Pemakaian | P > 0.65 → D − 0.15 sebelum pemain benar-benar jatuh; P < 0.25 dan skill > 0.6 → D + 0.10 (tetap lewat konfirmasi 2 window) |
-| Dampak | DDA menjadi **prediktif**, bukan hanya reaktif terhadap window yang sudah lewat |
+| Input (fitur) | `health`, `kill`, `damage`, `accuracy`, `hp_lost` (HP hilang dalam window), `duration/25`, `difficulty` D saat itu |
+| Target | Mode default `skill`: 1 jika pemain kesulitan / butuh bantuan DDA (`HP < 50%`, `DamageScore < 0.40`, atau `Skill < 0.65`), 0 jika menguasai (tersedia juga opsi `--target next` untuk memprediksi window berikutnya berat) |
+| Model | 2-Layer Neural Network / MLP (`7 → 16 ReLU → 1 Sigmoid`, optimizer Adam, L2, numpy murni), fitur distandardisasi; `SkillModel.cs` mendukung inferensi MLP penuh dengan fallback linear |
+| Data | 155 window evaluasi dari 18 run AutoPilot (expert/human/novice, beberapa seed, DDA ON dan OFF) |
+| Pemakaian | `P > 0.65` → `D − 0.15` sebelum pemain benar-benar jatuh; `P < 0.25` dan `skill > 0.6` → `D + 0.10` (tetap lewat konfirmasi 2 window) |
+| Dampak | DDA menjadi **prediktif**, bukan hanya reaktif terhadap threshold statis |
 
 Latih ulang setelah mengumpulkan data:
 ```bash
@@ -70,9 +72,42 @@ Jika `SkillModel.json` tidak ada, game tetap berjalan dengan rule DDA saja (pane
 
 ---
 
-## 4. Hasil eksperimen
+## 4. Hasil eksperimen & evaluasi ML/RL
 
-<!-- RESULTS -->
+### 4a. Perbandingan DDA ON vs OFF (AutoPilot, `Docs/eas_report/report.md`)
+
+| Profil | Kondisi | Seed | Hasil | Ruangan | Kills | Damage Diterima | Waktu (s) | D Akhir |
+|---|---|---:|---|---:|---:|---:|---:|---:|
+| Expert | DDA OFF | 4242 | Victory | 5 | 94 | 57 | 198 | 1.00 |
+| Expert | DDA ON | 4242 | GameOver | 4 | 133 | 192 | 295 | **1.30** |
+| Human | DDA OFF | 4242 | Victory | 5 | 93 | 241 | 252 | 1.00 |
+| Human | DDA ON | 4242 | **Victory** | 5 | 95 | **158** | 264 | **1.05** |
+| Human | DDA ON | 101 | **Victory** | 5 | 116 | 165 | 266 | **1.15** |
+| Novice | DDA OFF | 202 | GameOver | 3 | 76 | 132 | 205 | 1.00 |
+| Novice | DDA ON | 101 | GameOver | **4** | 80 | 339 | 260 | **0.75** |
+
+- **Expert (DDA ON):** AI Director menaikkan `D` hingga **1.30 (Aggressive)** — memicu flanking Skeleton, crossfire Archer, wave tambahan, dan spawn timing lebih cepat sehingga pemain mahir mendapat tantangan jauh lebih intens (133 kills vs 94 pada DDA OFF).
+- **Human (DDA ON):** `D` naik saat awal lalu otomatis turun dari `1.20 → 1.05` ketika menerima damage besar di R2 W2, sehingga damage total turun dari 241 → 158 dan tetap **Victory**.
+- **Novice (DDA ON):** AI Director menurunkan `D` hingga lantai **0.75 (Defensive)** (attack token 1/1, Skeleton Flee < 40% HP, 2 yuzu antar-wave, spawn lebih lambat) untuk membantu pemain pemula bertahan lebih jauh (sampai Ruangan 4 pada seed 101).
+- Grafik lengkap tersedia di `Docs/eas_report/difficulty.png` dan `Docs/eas_report/outcomes.png`.
+
+### 4b. Evaluasi Model ML (`SkillModel.json` — 2-Layer MLP 7→16→1, 5-Fold Group CV)
+- **Dataset:** 155 window evaluasi dari 18 run (`dda_dataset.csv`, 35 sampel *struggle* = 23%).
+- **Pipeline:** `Gameplay Data (7 fitur) → Feature Standardization → 2-Layer Neural Network / MLP (7 → 16 ReLU → 1 Sigmoid, Adam) → P(struggle) → AI Director (DDA)`.
+- **Hasil 5-Fold Group Cross-Validation (per run, 0 kebocoran data antar-run):**
+  - **Accuracy:** **`96.8%` (`0.9677`)** (baseline mayoritas `77.4%`)
+  - **Recall (kelas *struggle*):** **`94.3%` (`0.9429`)**
+  - **ROC-AUC:** **`0.980` (`0.9798`)**
+
+### 4c. Pengembangan RL — Unity ML-Agents (`CapyCollector`, PPO)
+- **Scene:** `Assets/Scenes/MLAgentArena.unity` (9 arena paralel, dibuild via `Capy Conquest → 8. Build ML-Agents Scene` dan dapat diakses langsung dari tombol **ML-AGENTS RL** di Main Menu).
+- **Observation (17 float):** posisi (2), kecepatan (2), vektor + jarak ke Yuzu (3), vektor + jarak ke 2 musuh Goo (6), jarak ke 4 dinding arena (4).
+- **Action (2 continuous):** arah gerak `(moveX, moveZ)`.
+- **Reward:** `+1.0` ambil Yuzu, distance shaping ringan, `-1.0` kena Goo, `-0.5` nabrak dinding, `-0.0008` per step.
+- **Hasil Training PPO (`results/capy_collector_v1`, 250.048 step):**
+  - Cumulative Reward naik konsisten dari **`-1.13`** (10k step) → menembus positif di **`~65k` step** (`+0.24` di 70k) → **`+1.41`** (100k) → puncak mean 10k **`+2.03`** (240k) → checkpoint final **`3.17`** (250.048 step).
+  - Grafik training tersimpan di `Docs/eas_report/mlagents_training.png`.
+- **Training & Inference:** dijalankan lewat `.\Tools\mlagents\train.ps1 -Force` dan dipasang otomatis ke seluruh agent (`Assets/MLModels/CapyCollector.onnx`, `InferenceOnly`) lewat menu `Capy Conquest → 9. Assign Latest Trained .onnx to MLAgentArena` (panduan lengkap di `Panduan_Tugas14_MLAgents.md`).
 
 ---
 

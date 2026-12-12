@@ -75,8 +75,10 @@ public class MainMenuController : MonoBehaviour
         difficulty.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -660f), new Vector2(460f, 64f));
         difficultyLabel = difficulty.GetComponentInChildren<Text>();
         difficultyLabel.text = "MODE: " + GameSettings.DifficultyName;
-        Button lab = UIFactory.Button(main, "AITestLab", "AI TEST LAB", new Color(0.85f, 0.45f, 0.3f), OpenTestLab, new Vector2(460f, 64f), 30);
-        lab.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -734f), new Vector2(460f, 64f));
+        Button lab = UIFactory.Button(main, "AITestLab", "AI TEST LAB", new Color(0.85f, 0.45f, 0.3f), OpenTestLab, new Vector2(224f, 64f), 26);
+        lab.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(352f, -734f), new Vector2(224f, 64f));
+        Button mlArena = UIFactory.Button(main, "MLArena", "ML-AGENTS RL", new Color(0.26f, 0.52f, 0.78f), OpenMLArena, new Vector2(224f, 64f), 26);
+        mlArena.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(588f, -734f), new Vector2(224f, 64f));
         Button how = UIFactory.Button(main, "HowTo", "HOW TO PLAY", new Color(0.36f, 0.56f, 0.95f), () => ShowHowTo(true), new Vector2(460f, 64f), 30);
         how.GetComponent<RectTransform>().Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -808f), new Vector2(460f, 64f));
         Button quit = UIFactory.Button(main, "Quit", "QUIT", new Color(0.55f, 0.38f, 0.8f), Quit, new Vector2(460f, 64f), 30);
@@ -86,8 +88,8 @@ public class MainMenuController : MonoBehaviour
         Text bestText = UIFactory.Text(main, "Best", best > 0f ? "Best clear time  " + CapyMath.FormatTime(best) : "No clear yet. Be the first!", 28, new Color(1f, 0.85f, 0.45f), TextAnchor.MiddleCenter, true, 2f);
         bestText.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(470f, -955f), new Vector2(700f, 40f));
 
-        Text footer = UIFactory.Text(main, "Footer", "Game Cerdas ITS  -  ETS Topic 3: Dungeon Hunter  -  Farras  -  Mumtaz  -  Kayla", 24, new Color(0.85f, 0.82f, 0.95f, 0.85f), TextAnchor.LowerRight, false, 1.5f);
-        footer.rectTransform.Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-30f, 24f), new Vector2(900f, 36f));
+        Text footer = UIFactory.Text(main, "Footer", "Game Cerdas ITS  -  EAS Adaptive Game AI (PCG · DDA · Game AI · ML/RL)  -  Farras · Mumtaz · Kayla", 22, new Color(0.85f, 0.82f, 0.95f, 0.85f), TextAnchor.LowerRight, false, 1.5f);
+        footer.rectTransform.Place(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-30f, 24f), new Vector2(1100f, 36f));
 
         BuildHowTo(root);
 
@@ -115,20 +117,20 @@ public class MainMenuController : MonoBehaviour
 
         string goal =
             "<color=#FFB347>GOAL</color>\n" +
-            "Clear 5 rooms, level up, pick skills,\nbeat the Golem King and grab the Golden Yuzu.\n\n" +
+            "Clear 6 rooms, level up, pick skills,\nbeat the Golem King and grab the Golden Yuzu.\n\n" +
             "<color=#FFB347>CONTROLS</color>";
         Text g = UIFactory.Text(box.transform, "Goal", goal, 30, UIFactory.Cream, TextAnchor.UpperLeft, false, 1.5f);
         g.lineSpacing = 1.1f;
         g.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -150f), new Vector2(680f, 240f));
 
-        string keys = "WASD / Arrows\nMouse\nSPACE / Shift\n1 / 2 / 3\nV\nF10\nESC";
-        string actions = "Move\nAim auto-attack\nDash (invincible)\nPick a skill card\nAI Vision (see the AI think)\nAutopilot (AI plays for you)\nPause";
-        Text k = UIFactory.Text(box.transform, "Keys", keys, 29, new Color(1f, 0.82f, 0.45f), TextAnchor.UpperLeft, false, 1.5f);
+        string keys = "WASD / Arrows\nMouse\nSPACE / Shift\n1 / 2 / 3\nV\nF5 / F6\nF7 / F8\nF10\nESC";
+        string actions = "Move\nAim auto-attack\nDash (invincible)\nPick a skill card\nAI Vision + AI Director (DDA & PCG)\nDemo nudge Difficulty (- / +)\nToggle DDA / ML Predictor ON-OFF\nAutopilot (Utility AI)\nPause";
+        Text k = UIFactory.Text(box.transform, "Keys", keys, 26, new Color(1f, 0.82f, 0.45f), TextAnchor.UpperLeft, false, 1.5f);
         k.lineSpacing = 1.12f;
-        k.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -362f), new Vector2(240f, 380f));
-        Text l = UIFactory.Text(box.transform, "Actions", actions, 29, UIFactory.Cream, TextAnchor.UpperLeft, false, 1.5f);
+        k.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(70f, -352f), new Vector2(240f, 420f));
+        Text l = UIFactory.Text(box.transform, "Actions", actions, 26, UIFactory.Cream, TextAnchor.UpperLeft, false, 1.5f);
         l.lineSpacing = 1.12f;
-        l.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(300f, -362f), new Vector2(460f, 380f));
+        l.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(300f, -352f), new Vector2(480f, 420f));
 
         string right =
             "<color=#FFB347>SMART ENEMIES</color>\n" +
@@ -137,6 +139,7 @@ public class MainMenuController : MonoBehaviour
             "<color=#FFC266>Archer</color>  FSM: picks firing spots, keeps distance\n" +
             "<color=#D9A6FF>Wizard</color>  Behavior Tree: teleport, summon, cast\n" +
             "<color=#BF8CFF>Eye Bat</color>  Flocking (Boids), swoops at you\n" +
+            "<color=#A6F266>Goblin</color>  Raider (Flank) · Bomber (Lob) · Chief (BT)\n" +
             "<color=#80E6FF>Golem King</color>  Behavior Tree boss, 2 phases\n\n" +
             "<color=#FFB347>TIPS</color>\n" +
             "Moving is silent. Slashing makes noise!\n" +
@@ -191,6 +194,21 @@ public class MainMenuController : MonoBehaviour
         AITestLab.Requested = true;
         AudioManager.Sfx("select");
         StartCoroutine(FadeRoutine(0f, 1f, 0.6f, () => SceneManager.LoadScene(GameManager.GameSceneName)));
+    }
+
+    // Membuka scene Unity ML-Agents (Reinforcement Learning PPO) jika sudah terdaftar di Build Settings.
+    private void OpenMLArena()
+    {
+        if (loading)
+            return;
+        if (!Application.CanStreamedLevelBeLoaded("MLAgentArena"))
+        {
+            Debug.LogWarning("[MainMenu] Scene MLAgentArena belum dibangun. Jalankan menu: Capy Conquest/8. Build ML-Agents Scene (MLAgentArena).");
+            return;
+        }
+        loading = true;
+        AudioManager.Sfx("select");
+        StartCoroutine(FadeRoutine(0f, 1f, 0.6f, () => SceneManager.LoadScene("MLAgentArena")));
     }
 
     private void Quit()

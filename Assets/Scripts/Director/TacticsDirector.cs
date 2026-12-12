@@ -143,7 +143,7 @@ public static class TacticsDirector
 
     private static void Clean()
     {
-        tokenHolders.RemoveAll(x => x == null || !x.IsAlive);
+        tokenHolders.RemoveAll(x => x == null || !x.IsAlive || !x.isActiveAndEnabled);
     }
 
     // ---------------------------------------------------------------- flanking

@@ -19,6 +19,9 @@ MonoBehaviour:
   wizard: {fileID: 3049286485017304113, guid: 0a4efdbc167107b469c1e95149117a3b, type: 3}
   bat: {fileID: 8264519915371403527, guid: 4faf48bb9dd3581438ce48b587ca10b7, type: 3}
   golemBoss: {fileID: 7496911755194320288, guid: 0cf2c491d759cee4a92ca588d24cd46e, type: 3}
+  goblinRaider: {fileID: 7218584246567599584, guid: ac687e1fc6fe2c94e8e2a4be877b121b, type: 3}
+  goblinBomber: {fileID: 7994197121843809639, guid: dd158964e221b47438d5ddd0704b35d6, type: 3}
+  goblinChief: {fileID: 8021282433467847109, guid: 85cad361042fa214b9563ffcdda3f795, type: 3}
   swordWave: {fileID: 1846857735374535017, guid: d7adebf30c5fe1c4eb104e447fe3ad18, type: 3}
   magicOrb: {fileID: 5805935775381734862, guid: 9f961128e0f42a2489a8d4bd012a4300, type: 3}
   arrow: {fileID: 3795700354063516953, guid: b3b26c3e43262f54ca2735fc022fa065, type: 3}

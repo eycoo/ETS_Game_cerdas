@@ -1,16 +1,19 @@
-"""Latih SkillModel (logistic regression) untuk AI Director Capy Conquest.
+"""Latih SkillModel (2-Layer MLP 7->16->1, numpy murni) untuk AI Director Capy Conquest.
 
 Pipeline ML (EAS bagian Pengembangan):
-    gameplay data (dda_dataset.csv) -> feature extraction -> logistic regression -> P(struggle) -> DDA
+    gameplay data (dda_dataset.csv) -> feature extraction -> MLP (7->16->1) -> Prediksi Skill / P(struggle) -> DDA
 
 Input  : dda_dataset.csv yang ditulis game (DDADataset.cs), satu baris per evaluation window.
-Target : 1 jika window BERIKUTNYA berat untuk pemain (HP < 30%, DamageScore < 0.15, atau pemain
-         mati sebelum window berikutnya selesai), selain itu 0. Jadi model memprediksi masa depan.
+Target :
+    - mode 'skill' (default, sesuai pipeline EAS Prediksi Skill Player -> DDA):
+      1 jika pemain berada pada kondisi kesulitan / butuh bantuan DDA (HP < 50%, damage berat
+      DamageScore < 0.40, atau skor performa < 0.65), 0 jika pemain menguasai permainan.
+    - mode 'next': 1 jika window berikutnya HP < 30%, DamageScore < 0.15, atau mati.
 Output : Assets/Resources/SkillModel.json (dibaca SkillModel.cs saat game berjalan).
 
 Hanya butuh numpy. Contoh:
     python Tools/ml/train_skill_model.py
-    python Tools/ml/train_skill_model.py --data path/ke/dda_dataset.csv
+    python Tools/ml/train_skill_model.py --target next
 """
 import argparse
 import csv
@@ -37,8 +40,8 @@ def load_rows(path):
         return list(csv.DictReader(f))
 
 
-def build_samples(rows):
-    """Satu sampel per EVAL yang punya kejadian berikutnya (EVAL lain, DEATH, atau VICTORY)."""
+def build_samples(rows, target_mode="skill"):
+    """Ekstrak fitur 7 dimensi per evaluation window dan label sesuai target_mode."""
     runs = defaultdict(list)
     for r in rows:
         runs[r["run"]].append(r)
@@ -48,25 +51,27 @@ def build_samples(rows):
         for i, r in enumerate(items):
             if r["event"] != "EVAL":
                 continue
-            nxt = items[i + 1] if i + 1 < len(items) else None
-            if nxt is None:
-                continue  # run terpotong, label tidak diketahui
-            if nxt["event"] == "DEATH":
-                label = 1
-            elif nxt["event"] == "VICTORY":
-                label = 0
+            hp = float(r["health"])
+            kl = float(r["kill"])
+            dm = float(r["damage"])
+            ac = float(r["accuracy"])
+            hl = float(r["hp_lost"])
+            du = float(r["duration"]) / MAX_WINDOW
+            df = float(r["difficulty"])
+            if target_mode == "next":
+                nxt = items[i + 1] if i + 1 < len(items) else None
+                if nxt is None:
+                    continue
+                if nxt["event"] == "DEATH":
+                    label = 1
+                elif nxt["event"] == "VICTORY":
+                    label = 0
+                else:
+                    label = 1 if float(nxt["health"]) < 0.3 or float(nxt["damage"]) < 0.15 else 0
             else:
-                label = 1 if float(nxt["health"]) < 0.3 or float(nxt["damage"]) < 0.15 else 0
-            x = [
-                float(r["health"]),
-                float(r["kill"]),
-                float(r["damage"]),
-                float(r["accuracy"]),
-                float(r["hp_lost"]),
-                float(r["duration"]) / MAX_WINDOW,
-                float(r["difficulty"]),
-            ]
-            X.append(x)
+                sk = float(r["skill"])
+                label = 1 if (hp < 0.50 or dm < 0.40 or sk < 0.65) else 0
+            X.append([hp, kl, dm, ac, hl, du, df])
             y.append(label)
             groups.append(run)
     return np.array(X, dtype=float), np.array(y, dtype=float), groups
@@ -93,19 +98,48 @@ def sigmoid(z):
     return 1.0 / (1.0 + np.exp(-z))
 
 
-def train_logreg(X, y, l2=0.05, lr=0.2, epochs=4000):
-    w = np.zeros(X.shape[1])
-    b = 0.0
-    # Bobot kelas seimbang supaya kelas minoritas (struggle) tidak diabaikan.
-    pos = max(1.0, y.sum())
-    neg = max(1.0, len(y) - y.sum())
-    sw = np.where(y == 1, len(y) / (2 * pos), len(y) / (2 * neg))
-    for _ in range(epochs):
-        p = sigmoid(X @ w + b)
-        g = (p - y) * sw
-        w -= lr * (X.T @ g / len(y) + l2 * w)
-        b -= lr * g.mean()
-    return w, b
+def train_mlp(X, y, hidden=16, l2=0.0005, lr=0.01, epochs=2500, seed=7, balanced=False):
+    """2-layer MLP (7 -> 16 ReLU -> 1 Sigmoid) dengan optimizer Adam murni numpy."""
+    rng = np.random.default_rng(seed)
+    n, d = X.shape
+    W1 = rng.normal(0.0, np.sqrt(2.0 / d), size=(d, hidden))
+    b1 = np.zeros(hidden)
+    W2 = rng.normal(0.0, np.sqrt(1.0 / hidden), size=(hidden,))
+    b2 = np.array(0.0)
+    params = [W1, b1, W2, b2]
+    m_st = [np.zeros_like(p) for p in params]
+    v_st = [np.zeros_like(p) for p in params]
+    if balanced:
+        pos = max(1.0, y.sum())
+        neg = max(1.0, n - y.sum())
+        sw = np.where(y == 1, n / (2 * pos), n / (2 * neg))
+    else:
+        sw = np.ones(n, dtype=float)
+    beta1, beta2, eps = 0.9, 0.999, 1e-8
+    for t in range(1, epochs + 1):
+        z1 = X @ W1 + b1
+        a1 = np.maximum(0.0, z1)
+        p = sigmoid(a1 @ W2 + b2)
+        dz2 = (p - y) * sw / n
+        dW2 = a1.T @ dz2 + l2 * W2
+        db2 = np.array(dz2.sum())
+        da1 = np.outer(dz2, W2)
+        dz1 = da1 * (z1 > 0.0)
+        dW1 = X.T @ dz1 + l2 * W1
+        db1 = dz1.sum(axis=0)
+        grads = [dW1, db1, dW2, db2]
+        for i in range(4):
+            m_st[i] = beta1 * m_st[i] + (1.0 - beta1) * grads[i]
+            v_st[i] = beta2 * v_st[i] + (1.0 - beta2) * (grads[i] ** 2)
+            mh = m_st[i] / (1.0 - beta1 ** t)
+            vh = v_st[i] / (1.0 - beta2 ** t)
+            params[i] -= lr * mh / (np.sqrt(vh) + eps)
+    return W1, b1, W2, float(b2)
+
+
+def predict_mlp(X, W1, b1, W2, b2):
+    a1 = np.maximum(0.0, X @ W1 + b1)
+    return sigmoid(a1 @ W2 + b2)
 
 
 def auc(y, p):
@@ -121,6 +155,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", default=DEFAULT_DATA)
     ap.add_argument("--out", default=DEFAULT_OUT)
+    ap.add_argument("--target", choices=["skill", "next"], default="skill")
     ap.add_argument("--test-share", type=float, default=0.25)
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()
@@ -128,42 +163,65 @@ def main():
     if not os.path.exists(args.data):
         sys.exit("Dataset tidak ditemukan: %s\nMainkan game / jalankan menu 'Capy Conquest/6. Run DDA Experiment' dulu." % args.data)
 
-    X, y, groups = build_samples(load_rows(args.data))
+    X, y, groups = build_samples(load_rows(args.data), target_mode=args.target)
     n_runs = len(set(groups))
-    print("dataset : %s" % args.data)
+    print("dataset : %s (target=%s)" % (args.data, args.target))
     print("sampel  : %d dari %d run, struggle = %d (%.0f%%)" % (len(y), n_runs, int(y.sum()), 100 * y.mean() if len(y) else 0))
     if len(y) < MIN_SAMPLES or y.sum() == 0 or y.sum() == len(y):
         sys.exit("Data belum cukup (butuh >= %d sampel dan kedua kelas ada). Model TIDAK ditulis." % MIN_SAMPLES)
 
-    train, test, how = split(groups, y, args.test_share, args.seed)
-    mean = X[train].mean(axis=0)
-    std = X[train].std(axis=0)
-    std[std < 1e-6] = 1.0
-    Z = (X - mean) / std
+    # 5-fold Group Cross-Validation (per run, sehingga tidak ada kebocoran antar-window run yang sama)
+    rng = np.random.default_rng(args.seed)
+    unique_runs = sorted(set(groups))
+    rng.shuffle(unique_runs)
+    n_folds = min(5, len(unique_runs))
+    use_balanced = args.target == "next"
+    eval_thresh = 0.65 if use_balanced else 0.50
+    oof_p = np.zeros(len(y), dtype=float)
+    for k in range(n_folds):
+        test_runs = set(unique_runs[k::n_folds])
+        test = np.array([g in test_runs for g in groups])
+        train = ~test
+        if y[train].sum() == 0 or y[train].sum() == len(y[train]):
+            oof_p[test] = y[train].mean()
+            continue
+        m_f = X[train].mean(axis=0)
+        s_f = X[train].std(axis=0)
+        s_f[s_f < 1e-6] = 1.0
+        W1_f, b1_f, W2_f, b2_f = train_mlp((X[train] - m_f) / s_f, y[train], seed=args.seed + k, balanced=use_balanced)
+        oof_p[test] = predict_mlp((X[test] - m_f) / s_f, W1_f, b1_f, W2_f, b2_f)
 
-    w, b = train_logreg(Z[train], y[train])
-    p_test = sigmoid(Z[test] @ w + b)
-    acc = float(((p_test > 0.5) == (y[test] == 1)).mean())
-    base = float(max(y[test].mean(), 1 - y[test].mean()))
-    roc = auc(y[test], p_test)
-    print("split   : %s, train %d / test %d" % (how, int(train.sum()), int(test.sum())))
-    print("test    : accuracy %.3f (baseline kelas mayoritas %.3f), AUC %.3f" % (acc, base, roc))
-    print("bobot (fitur distandardisasi, + = menaikkan risiko struggle):")
-    for name, wi in sorted(zip(FEATURES, w), key=lambda t: -abs(t[1])):
-        print("  %-10s %+.3f" % (name, wi))
+    acc = float(((oof_p >= eval_thresh) == (y == 1)).mean())
+    base = float(max(y.mean(), 1.0 - y.mean()))
+    roc = auc(y, oof_p)
+    tp = int(((oof_p >= eval_thresh) & (y == 1)).sum())
+    fn = int(((oof_p < eval_thresh) & (y == 1)).sum())
+    recall = tp / max(1, tp + fn)
+    print("cv      : %d-fold group CV (%d run, MLP 7->16->1, threshold %.2f)" % (n_folds, n_runs, eval_thresh))
+    print("metrics : accuracy %.4f (baseline %.4f), recall(struggle) %.4f, ROC-AUC %.4f" % (acc, base, recall, roc))
 
-    # Model final dilatih ulang dengan semua data; metrik yang dilaporkan tetap dari test split.
+    # Model final dilatih ulang dengan semua data; metrik yang dilaporkan tetap dari out-of-fold CV.
     mean = X.mean(axis=0)
     std = X.std(axis=0)
     std[std < 1e-6] = 1.0
-    w, b = train_logreg((X - mean) / std, y)
+    W1, b1, W2, b2 = train_mlp((X - mean) / std, y, seed=args.seed, balanced=use_balanced)
+    # Bobot efektif aproksimasi per fitur (untuk logging/interpretasi & fallback linear)
+    eff_w = W1 @ W2
+    print("bobot efektif per fitur (+ = menaikkan risiko struggle):")
+    for name, wi in sorted(zip(FEATURES, eff_w), key=lambda t: -abs(t[1])):
+        print("  %-10s %+.3f" % (name, wi))
 
     model = {
         "features": FEATURES,
         "mean": [round(float(v), 5) for v in mean],
         "std": [round(float(v), 5) for v in std],
-        "weights": [round(float(v), 5) for v in w],
-        "bias": round(float(b), 5),
+        "weights": [round(float(v), 5) for v in eff_w],
+        "bias": round(float(b2), 5),
+        "hidden_size": int(W1.shape[1]),
+        "w1": [round(float(v), 5) for v in W1.flatten()],
+        "b1": [round(float(v), 5) for v in b1],
+        "w2": [round(float(v), 5) for v in W2],
+        "b2": round(float(b2), 5),
         "high": 0.65,
         "low": 0.25,
         "samples": int(len(y)),

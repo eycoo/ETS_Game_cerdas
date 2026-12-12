@@ -269,18 +269,34 @@ public class GameUI : MonoBehaviour
     private GameObject BuildLegend(Transform root)
     {
         GameDatabase db = GameDatabase.I;
-        Image panel = UIFactory.Image(root, "AILegend", db.rounded, new Color(0.07f, 0.05f, 0.11f, 0.85f));
-        panel.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -130f), new Vector2(430f, 300f));
-        Text title = UIFactory.Text(panel.transform, "Title", "AI VISION  [V]", 32, new Color(0.5f, 0.95f, 1f), TextAnchor.UpperLeft, true);
-        title.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -14f), new Vector2(400f, 40f));
+        Vector2 openSize = new Vector2(316f, 204f);
+        Vector2 closedSize = new Vector2(216f, 44f);
+
+        Image panel = UIFactory.FramedPanel(root, "AILegend", new Color(0.35f, 0.85f, 1f), new Color(0.09f, 0.07f, 0.16f, 0.93f), openSize, 3f);
+        panel.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -126f), openSize);
+
+        // Header tombol untuk collapse/expand
+        Image headerHit = UIFactory.Image(panel.transform, "HeaderBtn", null, new Color(0f, 0f, 0f, 0f), false);
+        headerHit.raycastTarget = true;
+        headerHit.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(8f, -6f), new Vector2(openSize.x - 16f, 32f));
+        Button toggleBtn = headerHit.gameObject.AddComponent<Button>();
+
+        Text title = UIFactory.Text(panel.transform, "Title", "AI VISION [V]", 20, new Color(0.45f, 0.95f, 1f), TextAnchor.MiddleLeft, true, 1.5f);
+        title.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -7f), new Vector2(190f, 28f));
+
+        Text toggleIcon = UIFactory.Text(panel.transform, "ToggleIcon", "[-]", 18, new Color(0.75f, 0.92f, 1f), TextAnchor.MiddleRight, true, 1.5f);
+        toggleIcon.rectTransform.Place(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -7f), new Vector2(44f, 28f));
+
+        RectTransform body = UIFactory.Rect("Body", panel.transform);
+        body.Stretch(0f, 0f, 36f, 0f);
 
         string[] rows =
         {
-            "STEERING  -  Slime",
-            "FSM + A*  -  Skeleton",
-            "BEHAVIOR TREE  -  Wizard, Golem",
-            "FLOCKING  -  Eye Bat",
-            "UTILITY AI  -  Autopilot [F10]"
+            "Steering  ·  Slime",
+            "FSM + A*  ·  Skeleton, Goblin",
+            "Behavior Tree  ·  Wizard, Chief, Golem",
+            "Flocking  ·  Eye Bat",
+            "Utility AI  ·  Autopilot [F10]"
         };
         Color[] colors =
         {
@@ -292,13 +308,29 @@ public class GameUI : MonoBehaviour
         };
         for (int i = 0; i < rows.Length; i++)
         {
-            Image dot = UIFactory.Image(panel.transform, "Dot", db.circle, colors[i], false);
-            dot.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(26f, -78f - i * 40f), new Vector2(20f, 20f));
-            Text t = UIFactory.Text(panel.transform, "Row", rows[i], 24, UIFactory.Cream, TextAnchor.MiddleLeft, false, 1.5f);
-            t.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(58f, -78f - i * 40f), new Vector2(360f, 36f));
+            Image dot = UIFactory.Image(body, "Dot", db.circle, colors[i], false);
+            dot.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(16f, -14f - i * 26f), new Vector2(12f, 12f));
+            Text t = UIFactory.Text(body, "Row", rows[i], 15, UIFactory.Cream, TextAnchor.MiddleLeft, false, 1f);
+            t.rectTransform.Place(new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(36f, -14f - i * 26f), new Vector2(268f, 24f));
         }
-        Text hint = UIFactory.Text(panel.transform, "Hint", "Cyan = A* path   Red X = blocked cell", 19, new Color(0.75f, 0.75f, 0.85f), TextAnchor.MiddleLeft, false, 1f);
-        hint.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 14f), new Vector2(400f, 30f));
+        Text hint = UIFactory.Text(body, "Hint", "Cyan = A* path  ·  Red X = blocked", 13, new Color(0.72f, 0.78f, 0.88f), TextAnchor.MiddleLeft, false, 1f);
+        hint.rectTransform.Place(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(14f, 10f), new Vector2(288f, 20f));
+
+        bool collapsed = AITestLab.Requested || FindAnyObjectByType<AITestLab>() != null;
+        System.Action applyCollapse = () =>
+        {
+            body.gameObject.SetActive(!collapsed);
+            panel.rectTransform.sizeDelta = collapsed ? closedSize : openSize;
+            headerHit.rectTransform.sizeDelta = new Vector2((collapsed ? closedSize.x : openSize.x) - 16f, 32f);
+            toggleIcon.text = collapsed ? "[+]" : "[-]";
+        };
+        toggleBtn.onClick.AddListener(() =>
+        {
+            collapsed = !collapsed;
+            applyCollapse();
+        });
+        applyCollapse();
+
         return panel.gameObject;
     }
 
@@ -380,7 +412,8 @@ public class GameUI : MonoBehaviour
             return;
         }
 
-        roomText.text = "ROOM " + room.roomNumber + " / 5   " + room.roomName.ToUpper();
+        int totalRooms = GameManager.I != null && GameManager.I.Rooms != null ? Mathf.Max(1, GameManager.I.Rooms.Length - 1) : 6;
+        roomText.text = "ROOM " + room.roomNumber + " / " + totalRooms + "   " + room.roomName.ToUpper();
         if (room.State == RoomController.RoomState.Active)
         {
             if (room.isBossRoom)
@@ -724,52 +757,68 @@ public class GameUI : MonoBehaviour
 
     private void BuildPause()
     {
-        GameDatabase db = GameDatabase.I;
-        pausePanel = PanelRoot("Pause", new Color(0.03f, 0.02f, 0.07f, 0.7f));
+        pausePanel = PanelRoot("Pause", new Color(0.03f, 0.02f, 0.07f, 0.72f));
         Transform root = pausePanel.transform;
 
-        Image box = UIFactory.Image(root, "Box", db.rounded, UIFactory.PanelDark);
+        Image box = UIFactory.FramedPanel(root, "Box", UIFactory.Orange, UIFactory.PanelDark, new Vector2(700f, 820f), 5f);
         box.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700f, 820f));
-        Text title = UIFactory.Text(box.transform, "Title", "PAUSED", 92, UIFactory.Orange, TextAnchor.MiddleCenter, true, 4f);
-        title.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(680f, 110f));
+        Text title = UIFactory.Text(box.transform, "Title", "PAUSED", 88, UIFactory.Orange, TextAnchor.MiddleCenter, true, 4f);
+        title.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -26f), new Vector2(660f, 100f));
 
-        Button resume = UIFactory.Button(box.transform, "Resume", "RESUME", UIFactory.Orange, () => GameManager.I.Resume(), new Vector2(440f, 86f));
-        resume.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(440f, 86f));
-        Button restart = UIFactory.Button(box.transform, "Restart", "RESTART", new Color(0.4f, 0.55f, 0.95f), () => GameManager.I.Restart(), new Vector2(440f, 86f));
-        restart.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -272f), new Vector2(440f, 86f));
-        Button menu = UIFactory.Button(box.transform, "Menu", "MAIN MENU", new Color(0.55f, 0.38f, 0.8f), () => GameManager.I.GoToMenu(), new Vector2(440f, 86f));
-        menu.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -374f), new Vector2(440f, 86f));
+        Button resume = UIFactory.Button(box.transform, "Resume", "RESUME", UIFactory.Orange, () => GameManager.I.Resume(), new Vector2(440f, 82f));
+        resume.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -152f), new Vector2(440f, 82f));
+        Button restart = UIFactory.Button(box.transform, "Restart", "RESTART", new Color(0.32f, 0.58f, 0.96f), () => GameManager.I.Restart(), new Vector2(440f, 82f));
+        restart.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -248f), new Vector2(440f, 82f));
+        Button menu = UIFactory.Button(box.transform, "Menu", "MAIN MENU", new Color(0.55f, 0.38f, 0.82f), () => GameManager.I.GoToMenu(), new Vector2(440f, 82f));
+        menu.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -344f), new Vector2(440f, 82f));
 
-        Button music = UIFactory.Button(box.transform, "Music", "MUSIC: ON", new Color(0.25f, 0.6f, 0.45f), ToggleMusic, new Vector2(210f, 64f), 28);
-        music.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-115f, -476f), new Vector2(210f, 64f));
+        Button music = UIFactory.Button(box.transform, "Music", "MUSIC: ON", new Color(0.24f, 0.68f, 0.48f), ToggleMusic, new Vector2(212f, 66f), 26);
+        music.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-114f, -448f), new Vector2(212f, 66f));
         musicLabel = music.GetComponentInChildren<Text>();
-        Button sfx = UIFactory.Button(box.transform, "Sfx", "SFX: ON", new Color(0.25f, 0.6f, 0.45f), ToggleSfx, new Vector2(210f, 64f), 28);
-        sfx.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(115f, -476f), new Vector2(210f, 64f));
+        Button sfx = UIFactory.Button(box.transform, "Sfx", "SFX: ON", new Color(0.24f, 0.68f, 0.48f), ToggleSfx, new Vector2(212f, 66f), 26);
+        sfx.GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(114f, -448f), new Vector2(212f, 66f));
         sfxLabel = sfx.GetComponentInChildren<Text>();
 
         Text controls = UIFactory.Text(box.transform, "Controls",
             "<color=#FFB347>WASD / Arrows</color>  move\n<color=#FFB347>Mouse</color>  aim auto-attack\n<color=#FFB347>SPACE / Shift</color>  dash (invincible)\n<color=#FFB347>V</color>  AI Vision     <color=#FFB347>F10</color>  Autopilot",
-            27, UIFactory.Cream, TextAnchor.UpperCenter, false, 1.5f);
-        controls.lineSpacing = 1.15f;
-        controls.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -570f), new Vector2(640f, 200f));
+            26, UIFactory.Cream, TextAnchor.UpperCenter, false, 1.5f);
+        controls.lineSpacing = 1.2f;
+        controls.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -552f), new Vector2(640f, 210f));
     }
 
     private void ToggleMusic()
     {
         AudioManager.SetMusicOn(!AudioManager.MusicOn);
-        musicLabel.text = AudioManager.MusicOn ? "MUSIC: ON" : "MUSIC: OFF";
+        RefreshAudioButtons();
     }
 
     private void ToggleSfx()
     {
         AudioManager.SetSfxOn(!AudioManager.SfxOn);
-        sfxLabel.text = AudioManager.SfxOn ? "SFX: ON" : "SFX: OFF";
+        RefreshAudioButtons();
+    }
+
+    private void RefreshAudioButtons()
+    {
+        Color onCol = new Color(0.24f, 0.68f, 0.48f);
+        Color offCol = new Color(0.45f, 0.30f, 0.36f);
+        if (musicLabel != null)
+        {
+            musicLabel.text = AudioManager.MusicOn ? "MUSIC: ON" : "MUSIC: OFF";
+            Image face = musicLabel.transform.parent != null ? musicLabel.transform.parent.GetComponent<Image>() : null;
+            if (face != null) face.color = AudioManager.MusicOn ? onCol : offCol;
+        }
+        if (sfxLabel != null)
+        {
+            sfxLabel.text = AudioManager.SfxOn ? "SFX: ON" : "SFX: OFF";
+            Image face = sfxLabel.transform.parent != null ? sfxLabel.transform.parent.GetComponent<Image>() : null;
+            if (face != null) face.color = AudioManager.SfxOn ? onCol : offCol;
+        }
     }
 
     public void ShowPause(bool show)
     {
-        musicLabel.text = AudioManager.MusicOn ? "MUSIC: ON" : "MUSIC: OFF";
-        sfxLabel.text = AudioManager.SfxOn ? "SFX: ON" : "SFX: OFF";
+        RefreshAudioButtons();
         pausePanel.SetActive(show);
         if (show)
         {
@@ -811,7 +860,8 @@ public class GameUI : MonoBehaviour
 
         PlayerController p = PlayerController.I;
         AddStat(box.transform, "Time", CapyMath.FormatTime(stats.time), -240f);
-        AddStat(box.transform, "Rooms cleared", stats.roomsCleared + " / 5", -295f);
+        int totalRooms = GameManager.I != null && GameManager.I.Rooms != null ? Mathf.Max(1, GameManager.I.Rooms.Length - 1) : 6;
+        AddStat(box.transform, "Rooms cleared", stats.roomsCleared + " / " + totalRooms, -295f);
         AddStat(box.transform, "Enemies defeated", stats.kills.ToString(), -350f);
         AddStat(box.transform, "Level reached", p != null ? p.Level.Level.ToString() : "-", -405f);
 

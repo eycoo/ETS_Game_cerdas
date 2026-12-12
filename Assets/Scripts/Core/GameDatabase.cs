@@ -8,7 +8,10 @@ public enum EnemyType
     SkeletonArcher,
     Wizard,
     Bat,
-    GolemBoss
+    GolemBoss,
+    GoblinRaider,
+    GoblinBomber,
+    GoblinChief
 }
 
 // Satu tempat untuk semua prefab, material, font, sprite, dan audio.
@@ -36,6 +39,9 @@ public class GameDatabase : ScriptableObject
     public GameObject wizard;
     public GameObject bat;
     public GameObject golemBoss;
+    public GameObject goblinRaider;
+    public GameObject goblinBomber;
+    public GameObject goblinChief;
 
     [Header("Projectiles")]
     public GameObject swordWave;
@@ -101,6 +107,9 @@ public class GameDatabase : ScriptableObject
             case EnemyType.Wizard: return wizard;
             case EnemyType.Bat: return bat;
             case EnemyType.GolemBoss: return golemBoss;
+            case EnemyType.GoblinRaider: return goblinRaider;
+            case EnemyType.GoblinBomber: return goblinBomber;
+            case EnemyType.GoblinChief: return goblinChief;
         }
         return null;
     }

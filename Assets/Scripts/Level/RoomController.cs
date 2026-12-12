@@ -187,7 +187,7 @@ public class RoomController : MonoBehaviour
 
     private IEnumerator WaveRoutine()
     {
-        GameUI.I.ShowBanner("ROOM " + roomNumber + "   " + roomName.ToUpper(), subtitle, themeColor, 2.6f);
+        GameUI.I.ShowBanner("ROOM " + roomNumber + "   " + roomName.ToUpper(), "", themeColor, 2.4f);
         yield return new WaitForSeconds(1.1f);
 
         AIDirector.Ensure();
@@ -195,9 +195,10 @@ public class RoomController : MonoBehaviour
         bool pcg = UsesPCG;
         // DDA -> PCG: stance saat masuk ruangan menentukan jumlah wave (Aggressive +1 wave).
         TacticStance entryStance = TacticsDirector.Stance;
-        plannedWaves = (waves != null ? waves.Length : 0) + (pcg ? WaveComposer.ExtraWaves(entryStance) : 0);
-        if (pcg && plannedWaves > waves.Length)
-            director.Log(string.Format("PCG R{0}: stance {1} -> {2} wave (+{3} wave tambahan)", roomNumber, entryStance, plannedWaves, plannedWaves - waves.Length));
+        int baseWaves = waves != null ? waves.Length : 0;
+        plannedWaves = baseWaves + (pcg ? WaveComposer.ExtraWaves(entryStance) : 0);
+        if (pcg && plannedWaves > baseWaves)
+            director.Log(string.Format("PCG R{0}: stance {1} -> {2} wave (+{3} wave tambahan)", roomNumber, entryStance, plannedWaves, plannedWaves - baseWaves));
 
         for (WaveIndex = 0; WaveIndex < WaveCount; WaveIndex++)
         {

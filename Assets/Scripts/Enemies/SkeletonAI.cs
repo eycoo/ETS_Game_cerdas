@@ -207,10 +207,12 @@ public class SkeletonAI : EnemyBase
                     Vector3 radial = toMe.sqrMagnitude > 0.01f ? toMe.normalized : -Forward;
                     Vector3 tangent = Vector3.Cross(Vector3.up, radial) * holdSign;
                     Vector3 ring = Player.transform.position.Flat() + radial * 3.2f + tangent * 1.2f;
-                    MoveTowards(Room != null ? Room.ClampInside(ring, 1f) : ring, moveSpeed * 0.55f, dt);
-                    FaceTowards(-radial, 10f);
+                    Vector3 clamped = Room != null ? Room.ClampInside(ring, 1f) : ring;
+                    Vector3 step = (clamped - transform.position).Flat();
+                    desiredVelocity = step.sqrMagnitude > 0.04f ? step.normalized * (moveSpeed * 0.55f) : Vector3.zero;
+                    FaceTowards(-radial, 14f);
                 }
-                if (TacticsDirector.TryTakeToken(this))
+                if (TacticsDirector.TokensInUse < TacticsDirector.MaxAttackers)
                     ChangeState(State.Chase);
                 break;
 
@@ -292,6 +294,8 @@ public class SkeletonAI : EnemyBase
 
             case State.Recover:
                 desiredVelocity = Vector3.zero;
+                if (Player != null)
+                    FaceTowards(CapyMath.DirectionTo(transform.position, Player.transform.position), 10f);
                 if (stateTime >= recoverTime)
                     ChangeState(p.CanSee ? State.Chase : (p.HasMemory ? State.Search : State.Patrol));
                 break;
@@ -410,7 +414,21 @@ public class SkeletonAI : EnemyBase
     {
         TacticsDirector.ReleaseToken(this);
         if (telegraph != null)
+        {
             Destroy(telegraph.gameObject);
+            telegraph = null;
+        }
+    }
+
+    protected override void OnDisable()
+    {
+        base.OnDisable();
+        TacticsDirector.ReleaseToken(this);
+        if (telegraph != null)
+        {
+            Destroy(telegraph.gameObject);
+            telegraph = null;
+        }
     }
 
     private void Animate(float dt)

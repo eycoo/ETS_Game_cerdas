@@ -192,6 +192,20 @@ public class AIDirector : MonoBehaviour
         Log("ML " + (SkillModel.Enabled ? "ON" : "OFF") + "  (" + SkillModel.Status + ")");
     }
 
+    // Bantuan demo (F5/F6): geser D manual agar perpindahan Defensive/Balanced/Aggressive bisa
+    // ditunjukkan langsung saat rekaman/presentasi tanpa mengubah evaluasi otomatis.
+    public void NudgeDifficulty(float delta)
+    {
+        TacticStance beforeStance = TacticsDirector.Stance;
+        float before = Difficulty;
+        SetDifficulty(Difficulty + delta);
+        float t = GameManager.I != null ? GameManager.I.Stats.time : Time.time;
+        Trace.Add(new Vector2(t, Difficulty));
+        Log(string.Format("[DEMO manual] D {0:0.00} -> {1:0.00} ({2})", before, Difficulty, TacticsDirector.Stance));
+        if (TacticsDirector.Stance != beforeStance)
+            Log("TAKTIK musuh: " + beforeStance + " -> " + TacticsDirector.Stance + "  (" + TacticsDirector.Describe() + ")");
+    }
+
     // ---------------------------------------------------------------- loop
 
     private void Update()

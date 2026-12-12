@@ -64,6 +64,7 @@ public class PlayerController : MonoBehaviour
         if (!CanAct || Health.IsDead)
         {
             moveInput = Vector3.zero;
+            dashTimer = 0f;
             IsMoving = false;
             return;
         }

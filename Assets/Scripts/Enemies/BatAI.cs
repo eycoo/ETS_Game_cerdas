@@ -280,7 +280,10 @@ public class BatAI : EnemyBase
     {
         Vector3 p = transform.position.Flat() + Vector3.up * 0.1f;
         for (int i = 0; i < neighbors.Count; i++)
+        {
+            if (neighbors[i] == null) continue;
             AIDebugDraw.Line(p, neighbors[i].transform.position.Flat() + Vector3.up * 0.1f, new Color(0.75f, 0.55f, 1f, 0.45f), 0.04f);
+        }
         AIDebugDraw.Circle(p, separationRadius, new Color(1f, 0.5f, 0.3f, 0.25f), 0.03f, 20);
         AIDebugDraw.Line(p, p + velocity.Flat() * 0.4f, new Color(1f, 1f, 1f, 0.9f), 0.07f);
         if (state == State.Telegraph || state == State.Swoop)

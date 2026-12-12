@@ -184,6 +184,8 @@ public abstract class EnemyBase : MonoBehaviour
 
         UpdateFlash();
         UpdateBurn();
+        if (isDead)
+            return;
         UpdateSquash();
 
         GameManager gm = GameManager.I;
@@ -307,7 +309,7 @@ public abstract class EnemyBase : MonoBehaviour
             AIDebugDraw.Circle(pos, p.closeSense, c.WithAlpha(0.25f), 0.03f, 24);
         }
 
-        if (p.CanSee)
+        if (p.CanSee && Player != null)
         {
             AIDebugDraw.Line(pos, Player.transform.position + Vector3.up * 0.09f, new Color(1f, 0.3f, 0.25f, 0.8f), 0.06f);
         }

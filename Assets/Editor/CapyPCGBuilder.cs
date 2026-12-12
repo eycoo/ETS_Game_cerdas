@@ -45,7 +45,13 @@ public static class CapyPCGBuilder
             Theme("Cave", 4,
                 Prop("Stalagmite", 3f, () => CapyArt.Stalagmite(null, Vector3.zero, 1f)),
                 Prop("Rock", 2f, () => CapyArt.Rock(null, Vector3.zero, 1.1f, true)),
-                Prop("CrystalCyan", 1f, () => CapyArt.CrystalCluster(null, Vector3.zero, 1f, CapyArt.CrystalCyan, Color.white, false, true)))
+                Prop("CrystalCyan", 1f, () => CapyArt.CrystalCluster(null, Vector3.zero, 1f, CapyArt.CrystalCyan, Color.white, false, true))),
+            Theme("GoblinMines", 5,
+                Prop("Barricade", 3f, () => CapyArt.ImportedObjProp("Prop_GoblinBarricade", 1.35f, new Vector3(1.7f, 1.35f, 0.85f))),
+                Prop("Minecart", 2.5f, () => CapyArt.ImportedObjProp("Prop_Minecart", 1.45f, new Vector3(1.25f, 1.45f, 1.35f))),
+                Prop("PowderBarrels", 2.5f, () => CapyArt.ImportedObjProp("Prop_PowderBarrels", 1.05f, new Vector3(1.45f, 1.05f, 1.45f))),
+                Prop("MinePillar", 1.5f, () => CapyArt.ImportedObjProp("Prop_MinePillar", 2.2f, new Vector3(0.95f, 2.2f, 0.95f))),
+                Prop("GoblinTent", 1f, () => CapyArt.ImportedObjProp("Prop_GoblinTent", 1.55f, new Vector3(1.65f, 1.55f, 1.8f))))
         };
 
         EditorUtility.SetDirty(lib);

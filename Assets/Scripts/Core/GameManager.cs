@@ -78,8 +78,12 @@ public class GameManager : MonoBehaviour
 
         if (rooms == null || rooms.Length == 0)
         {
-            rooms = FindObjectsByType<RoomController>();
-            System.Array.Sort(rooms, (a, b) => a.roomNumber.CompareTo(b.roomNumber));
+            RoomController[] found = FindObjectsByType<RoomController>();
+            List<RoomController> valid = new List<RoomController>();
+            for (int i = 0; i < found.Length; i++)
+                if (found[i] != null && !found[i].testRoom) valid.Add(found[i]);
+            valid.Sort((a, b) => a.roomNumber.CompareTo(b.roomNumber));
+            rooms = valid.ToArray();
         }
     }
 
@@ -367,6 +371,19 @@ public class GameManager : MonoBehaviour
         {
             GodMode = !GodMode;
             GameUI.I.ShowToast(GodMode ? "GOD MODE ON" : "GOD MODE OFF", new Color(1f, 0.85f, 0.3f));
+        }
+
+        // F5/F6: geser D manual saat demo untuk menunjukkan dampak langsung Defensive/Balanced/Aggressive.
+        if (CapyInput.KeyPressed(Key.F5) && AIDirector.I != null)
+        {
+            AIDirector.I.NudgeDifficulty(-0.15f);
+            GameUI.I.ShowToast(string.Format("DEMO D -> {0:0.00} ({1})", AIDirector.I.Difficulty, TacticsDirector.Stance.ToString().ToUpper()), new Color(0.45f, 1f, 0.6f));
+        }
+
+        if (CapyInput.KeyPressed(Key.F6) && AIDirector.I != null)
+        {
+            AIDirector.I.NudgeDifficulty(0.15f);
+            GameUI.I.ShowToast(string.Format("DEMO D -> {0:0.00} ({1})", AIDirector.I.Difficulty, TacticsDirector.Stance.ToString().ToUpper()), new Color(1f, 0.45f, 0.3f));
         }
 
         // F7: DDA on/off untuk membandingkan (off = difficulty terkunci 1.00).

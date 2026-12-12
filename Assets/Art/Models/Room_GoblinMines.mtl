@@ -1,0 +1,161 @@
+newmtl Foundation
+Kd 0.3569 0.2745 0.2196
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5529 0.4353 0.3333
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5608 0.4431 0.3412
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5373 0.4196 0.3176
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5725 0.4549 0.3529
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5843 0.4667 0.3647
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5412 0.4235 0.3216
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5333 0.4157 0.3137
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5255 0.4078 0.3059
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5294 0.4118 0.3098
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5882 0.4706 0.3686
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5686 0.4510 0.3490
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5569 0.4392 0.3373
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5451 0.4275 0.3255
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5490 0.4314 0.3294
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5647 0.4471 0.3451
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5765 0.4588 0.3569
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl FloorTile
+Kd 0.5804 0.4627 0.3608
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl Glow_Fuse
+Kd 1.0000 0.4078 0.0627
+Ke 1.0000 0.4078 0.0627
+d 1.0000
+illum 2
+
+newmtl Iron
+Kd 0.2235 0.2431 0.2706
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl Wood
+Kd 0.4157 0.2627 0.1569
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl Stone
+Kd 0.4549 0.4706 0.4902
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl RailSleeper
+Kd 0.3569 0.2510 0.1686
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl IronRail
+Kd 0.3569 0.3725 0.3882
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl Crate
+Kd 0.5373 0.3412 0.1765
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl CrateTrim
+Kd 0.3255 0.2078 0.1216
+Ke 0.0000 0.0000 0.0000
+d 1.0000
+illum 2
+
+newmtl Glow_Crystal
+Kd 1.0000 0.6392 0.1529
+Ke 1.0000 0.6392 0.1529
+d 1.0000
+illum 2

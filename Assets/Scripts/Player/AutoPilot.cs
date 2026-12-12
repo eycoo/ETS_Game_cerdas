@@ -369,10 +369,9 @@ public class AutoPilot : MonoBehaviour
 
         if (room != null && room.Contains(pos, 0f) && !room.Contains(objective, 0f))
         {
-            Vector3 door = room.transform.position + new Vector3(0f, 0f, room.size.y * 0.5f - 0.4f);
-            if (objective.z < room.transform.position.z)
-                door = room.transform.position + new Vector3(0f, 0f, -room.size.y * 0.5f + 0.4f);
-            target = CapyMath.FlatDistance(pos, door) < 0.8f ? door + Vector3.forward * 3f : door;
+            bool south = objective.z < room.transform.position.z;
+            Vector3 door = room.transform.position + new Vector3(0f, 0f, south ? -room.size.y * 0.5f + 0.4f : room.size.y * 0.5f - 0.4f);
+            target = CapyMath.FlatDistance(pos, door) < 0.8f ? door + (south ? Vector3.back : Vector3.forward) * 3f : door;
 
             if (room.Grid != null && room.Grid.IsBuilt && !CapyMath.HasLineOfSight(pos, door, 0.35f))
             {

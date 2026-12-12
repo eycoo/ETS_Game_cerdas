@@ -43,6 +43,7 @@ public static class CapySceneBuilder
         Theme barracks = MakeTheme("Barracks", new Color(0.6f, 0.52f, 0.45f), new Color(0.52f, 0.45f, 0.4f), CapyArt.StoneDark, new Color(1f, 0.65f, 0.35f), new Color(1f, 0.62f, 0.32f), stone);
         Theme library = MakeTheme("Library", new Color(0.52f, 0.44f, 0.66f), new Color(0.45f, 0.38f, 0.6f), CapyArt.RobeDark, new Color(0.75f, 0.5f, 1f), new Color(0.85f, 0.6f, 1f), stone);
         Theme cave = MakeTheme("Cave", new Color(0.32f, 0.36f, 0.5f), new Color(0.27f, 0.3f, 0.43f), CapyArt.StoneDark, new Color(0.4f, 0.7f, 1f), new Color(0.5f, 0.8f, 1f), stone);
+        Theme goblinMines = MakeTheme("GoblinMines", new Color(0.44f, 0.39f, 0.34f), new Color(0.38f, 0.33f, 0.28f), CapyArt.WoodDark, new Color(1f, 0.72f, 0.35f), new Color(1f, 0.62f, 0.22f), stone);
         Theme throne = MakeTheme("Throne", new Color(0.55f, 0.58f, 0.66f), new Color(0.48f, 0.5f, 0.6f), CapyArt.Gold, new Color(0.6f, 0.75f, 1f), new Color(1f, 0.7f, 0.4f), stone);
         Theme corridor = MakeTheme("Corridor", new Color(0.42f, 0.42f, 0.48f), new Color(0.36f, 0.36f, 0.42f), CapyArt.StoneDark, Color.white, new Color(1f, 0.72f, 0.42f), stone);
 
@@ -54,10 +55,10 @@ public static class CapySceneBuilder
         outside.name = "OutsideGround";
         Object.DestroyImmediate(outside.GetComponent<Collider>());
         outside.transform.SetParent(level, false);
-        outside.transform.position = new Vector3(0f, -0.04f, 60f);
+        outside.transform.position = new Vector3(0f, -0.04f, 75f);
         outside.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-        outside.transform.localScale = new Vector3(120f, 220f, 1f);
-        outside.GetComponent<MeshRenderer>().sharedMaterial = CapyArt.Lit("Floor_Outside", Color.white, 0.05f, 0f, outsideTex, new Vector2(24f, 44f));
+        outside.transform.localScale = new Vector3(120f, 260f, 1f);
+        outside.GetComponent<MeshRenderer>().sharedMaterial = CapyArt.Lit("Floor_Outside", Color.white, 0.05f, 0f, outsideTex, new Vector2(24f, 52f));
 
         // Tata letak: ruangan berjajar ke utara, dihubungkan lorong 6 unit.
         Vector2[] sizes =
@@ -67,6 +68,7 @@ public static class CapySceneBuilder
             new Vector2(20f, 16f),
             new Vector2(20f, 16f),
             new Vector2(22f, 18f),
+            new Vector2(20f, 16f),
             new Vector2(24f, 20f)
         };
         float[] centers = new float[sizes.Length];
@@ -74,8 +76,8 @@ public static class CapySceneBuilder
         for (int i = 1; i < sizes.Length; i++)
             centers[i] = centers[i - 1] + sizes[i - 1].y * 0.5f + sizes[i].y * 0.5f + 8f;
 
-        Theme[] themes = { camp, garden, barracks, library, cave, throne };
-        string[] floorKinds = { "Camp", "Garden", "Barracks", "Library", "Cave", "Throne" };
+        Theme[] themes = { camp, garden, barracks, library, cave, goblinMines, throne };
+        string[] floorKinds = { "Camp", "Garden", "Barracks", "Library", "Cave", "Barracks", "Throne" };
         RoomController[] rooms = new RoomController[sizes.Length];
         Door[] southDoors = new Door[sizes.Length];
         Door[] northDoors = new Door[sizes.Length];
@@ -108,12 +110,13 @@ public static class CapySceneBuilder
         DecorateBarracks(rooms[2].transform, sizes[2], barracks);
         DecorateLibrary(rooms[3].transform, sizes[3], library);
         DecorateCave(rooms[4].transform, sizes[4], cave);
-        GameObject boss = DecorateThrone(rooms[5].transform, sizes[5], throne, db);
+        DecorateGoblinMines(rooms[5].transform, sizes[5], goblinMines);
+        GameObject boss = DecorateThrone(rooms[6].transform, sizes[6], throne, db);
         BuildTestLab(level, stone);
 
         Physics.SyncTransforms();
 
-        string[] names = { "Capy Camp", "Slime Garden", "Skeleton Barracks", "Wizard Library", "Bat Cave", "Golem Throne" };
+        string[] names = { "Capy Camp", "Slime Garden", "Skeleton Barracks", "Wizard Library", "Bat Cave", "Goblin Mines", "Golem Throne" };
         string[] subtitles =
         {
             "",
@@ -121,6 +124,7 @@ public static class CapySceneBuilder
             "Enemy AI: FINITE STATE MACHINE  +  A* PATHFINDING",
             "Enemy AI: BEHAVIOR TREE  -  teleport, summon, cast",
             "Enemy AI: FLOCKING (BOIDS)  -  separation, alignment, cohesion",
+            "Enemy AI: GOBLIN RAIDERS (FSM + FLANK)  +  BOMBERS  +  CHIEF (BT)",
             "Boss AI: BEHAVIOR TREE with two phases"
         };
         Color[] colors =
@@ -130,6 +134,7 @@ public static class CapySceneBuilder
             new Color(1f, 0.75f, 0.4f),
             new Color(0.85f, 0.6f, 1f),
             new Color(0.5f, 0.8f, 1f),
+            new Color(0.65f, 0.95f, 0.4f),
             new Color(1f, 0.45f, 0.35f)
         };
 
@@ -163,8 +168,14 @@ public static class CapySceneBuilder
         rooms[2].waves = new[] { W(E(EnemyType.SkeletonWarrior, 3)), W(E(EnemyType.SkeletonWarrior, 2), E(EnemyType.SkeletonArcher, 2)), W(E(EnemyType.SkeletonWarrior, 3), E(EnemyType.SkeletonArcher, 2)) };
         rooms[3].waves = new[] { W(E(EnemyType.Wizard, 1), E(EnemyType.SkeletonWarrior, 2)), W(E(EnemyType.Wizard, 2), E(EnemyType.SlimeBig, 2)), W(E(EnemyType.Wizard, 1), E(EnemyType.SkeletonArcher, 2), E(EnemyType.SkeletonWarrior, 2)) };
         rooms[4].waves = new[] { W(E(EnemyType.Bat, 6)), W(E(EnemyType.Bat, 6), E(EnemyType.SkeletonArcher, 2)), W(E(EnemyType.Bat, 8), E(EnemyType.Wizard, 1)) };
-        float[] hpScale = { 1f, 1f, 1.6f, 2f, 2.6f, 1f };
-        float[] dmgScale = { 1f, 1f, 1.1f, 1.2f, 1.3f, 1f };
+        rooms[5].waves = new[]
+        {
+            W(E(EnemyType.GoblinRaider, 4)),
+            W(E(EnemyType.GoblinRaider, 3), E(EnemyType.GoblinBomber, 2)),
+            W(E(EnemyType.GoblinChief, 1), E(EnemyType.GoblinRaider, 2), E(EnemyType.GoblinBomber, 1))
+        };
+        float[] hpScale = { 1f, 1f, 1.6f, 2f, 2.6f, 2.8f, 1f };
+        float[] dmgScale = { 1f, 1f, 1.1f, 1.2f, 1.3f, 1.35f, 1f };
         for (int i = 0; i < rooms.Length; i++)
         {
             rooms[i].healthMultiplier = hpScale[i];
@@ -172,7 +183,8 @@ public static class CapySceneBuilder
         }
         rooms[2].reward = RoomReward.Chest;
         rooms[4].reward = RoomReward.HotSpring;
-        rooms[5].boss = boss.GetComponent<GolemBossAI>();
+        rooms[5].reward = RoomReward.Chest;
+        rooms[6].boss = boss.GetComponent<GolemBossAI>();
 
         // ---------------- player
         GameObject player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab);
@@ -234,6 +246,38 @@ public static class CapySceneBuilder
         Part(PrimitiveType.Cube, "Body", g.transform, new Vector3(0f, size.y * 0.5f, 0f), size, theme.wall);
         Part(PrimitiveType.Cube, "Cap", g.transform, new Vector3(0f, size.y + 0.08f, 0f), new Vector3(size.x + 0.2f, 0.16f, size.z + 0.2f), theme.cap);
         CapyArt.Obstacle(g, new Vector3(0f, size.y * 0.5f, 0f), size);
+    }
+
+    private static void DecorateGoblinMines(Transform room, Vector2 size, Theme theme)
+    {
+        Transform d = Group("Decor", room, Vector3.zero).transform;
+        GameObject src = AssetDatabase.LoadAssetAtPath<GameObject>(CapyArt.ModelFolder + "/Room_GoblinMines.obj");
+        if (src != null)
+        {
+            GameObject inst = Object.Instantiate(src);
+            inst.name = "Room_GoblinMines_Visual";
+            inst.transform.SetParent(d, false);
+            inst.transform.localScale = new Vector3(1.98f, 1.35f, 1.98f);
+            inst.transform.localPosition = new Vector3(0f, -0.32f, 0f);
+            foreach (MeshRenderer r in inst.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                Material[] mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] != null && mats[i].name.StartsWith("Glow_"))
+                    {
+                        mats[i] = CapyArt.Flame;
+                        changed = true;
+                    }
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+        }
+        CapyArt.PointLight(d, new Vector3(-7.5f, 3.2f, -5.5f), theme.torch, 10f, 3.2f);
+        CapyArt.PointLight(d, new Vector3(7.5f, 3.2f, -5.5f), theme.torch, 10f, 3.2f);
+        CapyArt.PointLight(d, new Vector3(-7.5f, 3.2f, 5.5f), theme.torch, 10f, 3.2f);
+        CapyArt.PointLight(d, new Vector3(7.5f, 3.2f, 5.5f), theme.torch, 10f, 3.2f);
     }
 
     private static Wave W(params SpawnEntry[] entries)

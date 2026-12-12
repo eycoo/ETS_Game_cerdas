@@ -29,6 +29,9 @@ public static class WaveComposer
             case EnemyType.SkeletonArcher: return 3;
             case EnemyType.Bat: return 1;
             case EnemyType.Wizard: return 5;
+            case EnemyType.GoblinRaider: return 2;
+            case EnemyType.GoblinBomber: return 3;
+            case EnemyType.GoblinChief: return 6;
         }
         return 3;
     }
@@ -39,6 +42,8 @@ public static class WaveComposer
         {
             case EnemyType.Wizard: return 2;
             case EnemyType.SkeletonArcher: return 3;
+            case EnemyType.GoblinBomber: return 3;
+            case EnemyType.GoblinChief: return 1;
         }
         return MaxEnemies;
     }
@@ -52,6 +57,7 @@ public static class WaveComposer
             case 2: return EnemyType.SkeletonWarrior;
             case 3: return EnemyType.Wizard;
             case 4: return EnemyType.Bat;
+            case 5: return EnemyType.GoblinRaider;
         }
         return EnemyType.SlimeSmall;
     }
@@ -75,6 +81,7 @@ public static class WaveComposer
             case 2: return EnemyType.Bat;
             case 3: return EnemyType.Bat;
             case 4: return EnemyType.SkeletonWarrior;
+            case 5: return EnemyType.Bat;
         }
         return EnemyType.SlimeSmall;
     }

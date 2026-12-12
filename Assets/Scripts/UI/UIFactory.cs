@@ -9,7 +9,8 @@ using UnityEngine.UI;
 public static class UIFactory
 {
     public static readonly Color Cream = new Color(1f, 0.96f, 0.88f);
-    public static readonly Color PanelDark = new Color(0.12f, 0.09f, 0.18f, 0.92f);
+    public static readonly Color PanelDark = new Color(0.11f, 0.09f, 0.17f, 0.95f);
+    public static readonly Color BorderDark = new Color(0.06f, 0.04f, 0.10f, 0.96f);
     public static readonly Color Orange = new Color(1f, 0.62f, 0.18f);
     public static readonly Color Green = new Color(0.4f, 0.88f, 0.42f);
     public static readonly Color Blue = new Color(0.38f, 0.78f, 1f);
@@ -107,28 +108,74 @@ public static class UIFactory
         return t;
     }
 
+    public static Image FramedPanel(Transform parent, string name, Color borderColor, Color fillColor, Vector2 size, float border = 5f)
+    {
+        GameDatabase db = GameDatabase.I;
+        Image outer = Image(parent, name, db.rounded, borderColor);
+        outer.rectTransform.sizeDelta = size;
+        Shadow sh = outer.gameObject.AddComponent<Shadow>();
+        sh.effectColor = new Color(0.02f, 0.01f, 0.06f, 0.72f);
+        sh.effectDistance = new Vector2(0f, -8f);
+
+        Image inner = Image(outer.transform, "Inner", db.rounded, fillColor);
+        inner.rectTransform.Stretch(border, border, border, border + 4f);
+
+        Image gloss = Image(inner.transform, "Gloss", db.roundedSmall, new Color(1f, 1f, 1f, 0.09f));
+        gloss.rectTransform.anchorMin = new Vector2(0f, 1f);
+        gloss.rectTransform.anchorMax = new Vector2(1f, 1f);
+        gloss.rectTransform.pivot = new Vector2(0.5f, 1f);
+        gloss.rectTransform.offsetMin = new Vector2(10f, -14f);
+        gloss.rectTransform.offsetMax = new Vector2(-10f, -4f);
+        return outer;
+    }
+
     public static Button Button(Transform parent, string name, string label, Color color, UnityAction onClick, Vector2 size, int fontSize = 40)
     {
-        Image bg = Image(parent, name, GameDatabase.I.rounded, color);
-        bg.raycastTarget = true;
-        bg.rectTransform.sizeDelta = size;
-        Button b = bg.gameObject.AddComponent<Button>();
+        GameDatabase db = GameDatabase.I;
+        Color shade = Color.Lerp(color, Color.black, 0.36f);
+        Color hi = Color.Lerp(color, Color.white, 0.28f);
+
+        // Outer fun dark border + 3D bottom lip
+        Image borderImg = Image(parent, name, db.rounded, BorderDark);
+        borderImg.raycastTarget = true;
+        borderImg.rectTransform.sizeDelta = size;
+        Shadow drop = borderImg.gameObject.AddComponent<Shadow>();
+        drop.effectColor = new Color(0f, 0f, 0f, 0.55f);
+        drop.effectDistance = new Vector2(0f, -6f);
+
+        // Bottom 3D bevel shade
+        Image lip = Image(borderImg.transform, "Lip", db.rounded, shade);
+        lip.rectTransform.Stretch(4f, 4f, 4f, 4f);
+
+        // Main colored face shifted slightly up to reveal the 3D shaded bottom edge
+        Image face = Image(borderImg.transform, "Face", db.rounded, color);
+        face.rectTransform.Stretch(4f, 4f, 4f, 10f);
+
+        // Playful top shine highlight
+        Image shine = Image(face.transform, "Shine", db.roundedSmall, new Color(hi.r, hi.g, hi.b, 0.42f));
+        shine.rectTransform.anchorMin = new Vector2(0f, 1f);
+        shine.rectTransform.anchorMax = new Vector2(1f, 1f);
+        shine.rectTransform.pivot = new Vector2(0.5f, 1f);
+        shine.rectTransform.offsetMin = new Vector2(12f, -14f);
+        shine.rectTransform.offsetMax = new Vector2(-12f, -4f);
+
+        Button b = borderImg.gameObject.AddComponent<Button>();
         ColorBlock cb = b.colors;
         cb.normalColor = Color.white;
         cb.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
         cb.selectedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
-        cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
-        cb.colorMultiplier = 1.2f;
+        cb.pressedColor = new Color(0.82f, 0.82f, 0.82f, 1f);
+        cb.colorMultiplier = 1.15f;
         cb.fadeDuration = 0.08f;
         b.colors = cb;
-        b.targetGraphic = bg;
+        b.targetGraphic = face;
         b.onClick.AddListener(() => AudioManager.Sfx("click", 0.7f));
         if (onClick != null)
             b.onClick.AddListener(onClick);
 
-        Text t = Text(bg.transform, "Label", label, fontSize, Color.white, TextAnchor.MiddleCenter, true, 2.5f);
+        Text t = Text(face.transform, "Label", label, fontSize, Color.white, TextAnchor.MiddleCenter, true, 2.5f);
         t.rectTransform.Stretch();
-        bg.gameObject.AddComponent<UIHover>();
+        borderImg.gameObject.AddComponent<UIHover>();
         return b;
     }
 

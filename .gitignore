@@ -3,6 +3,7 @@
 /[Tt]emp/
 /[Oo]bj/
 /[Bb]uild/
+/[Bb]uilds/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
 .vs/
@@ -31,3 +32,7 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ML-Agents local env & raw training runs
+Tools/mlagents/.venv/
+/results/

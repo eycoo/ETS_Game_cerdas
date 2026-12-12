@@ -157,13 +157,13 @@ public class AudioManager : MonoBehaviour
             to.Play();
         }
 
-        float target = MusicOn ? MusicVolume : 0f;
         float t = 0f;
         duration = Mathf.Max(0.05f, duration);
         while (t < duration)
         {
             t += Time.unscaledDeltaTime;
             float k = Mathf.Clamp01(t / duration);
+            float target = MusicOn ? MusicVolume : 0f;
             from.volume = Mathf.Lerp(fromStart, 0f, k);
             if (clip != null)
                 to.volume = Mathf.Lerp(0f, target, k);
@@ -172,7 +172,7 @@ public class AudioManager : MonoBehaviour
 
         from.Stop();
         if (clip != null)
-            to.volume = target;
+            to.volume = MusicOn ? MusicVolume : 0f;
         fadeRoutine = null;
     }
 
@@ -181,15 +181,27 @@ public class AudioManager : MonoBehaviour
         AudioManager m = Ensure();
         MusicOn = on;
         PlayerPrefs.SetInt("capy_music", on ? 1 : 0);
-        AudioSource active = m.aIsActive ? m.musicB : m.musicA;
-        if (m.fadeRoutine == null)
+        PlayerPrefs.Save();
+        if (m.musicA != null) m.musicA.mute = !on;
+        if (m.musicB != null) m.musicB.mute = !on;
+        AudioSource active = m.aIsActive ? m.musicA : m.musicB;
+        if (m.fadeRoutine == null && active != null)
             active.volume = on ? MusicVolume : 0f;
     }
 
     public static void SetSfxOn(bool on)
     {
-        Ensure();
+        AudioManager m = Ensure();
         SfxOn = on;
         PlayerPrefs.SetInt("capy_sfx", on ? 1 : 0);
+        PlayerPrefs.Save();
+        for (int i = 0; i < m.pool.Count; i++)
+        {
+            if (m.pool[i] != null)
+            {
+                m.pool[i].mute = !on;
+                if (!on) m.pool[i].Stop();
+            }
+        }
     }
 }

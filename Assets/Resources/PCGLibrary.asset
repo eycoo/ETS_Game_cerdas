@@ -73,3 +73,26 @@ MonoBehaviour:
       prefab: {fileID: 6850158625860522109, guid: c7f0fd08446bc9547924853bcf110682, type: 3}
       weight: 1
       halfExtents: {x: 0.45, y: 0.6, z: 0.45}
+  - name: GoblinMines
+    roomNumber: 5
+    props:
+    - name: Barricade
+      prefab: {fileID: 5595164079983861398, guid: 79105280c3279704f8ca107567aa67fd, type: 3}
+      weight: 3
+      halfExtents: {x: 0.85, y: 0.675, z: 0.425}
+    - name: Minecart
+      prefab: {fileID: 9210087624533315418, guid: c268326c26a564a47b4bade0b3a5dabd, type: 3}
+      weight: 2.5
+      halfExtents: {x: 0.625, y: 0.725, z: 0.675}
+    - name: PowderBarrels
+      prefab: {fileID: 575772549197709846, guid: 607736db0430e904788c8aecc8b25391, type: 3}
+      weight: 2.5
+      halfExtents: {x: 0.725, y: 0.525, z: 0.725}
+    - name: MinePillar
+      prefab: {fileID: 6987980625898083217, guid: 8c02ee756bcaf1244a8a0467777aacee, type: 3}
+      weight: 1.5
+      halfExtents: {x: 0.475, y: 1.1, z: 0.475}
+    - name: GoblinTent
+      prefab: {fileID: 2490907280039497382, guid: 808f951deaaed6d4a84377d623a2b6d8, type: 3}
+      weight: 1
+      halfExtents: {x: 0.825, y: 0.775, z: 0.9}

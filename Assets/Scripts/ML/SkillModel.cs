@@ -1,13 +1,11 @@
 using UnityEngine;
 
-// MACHINE LEARNING — prediksi "pemain akan kesulitan" untuk AI Director.
+// MACHINE LEARNING — prediksi kondisi/risiko skill pemain untuk AI Director.
 //
-//   Gameplay data (1 evaluation window) -> feature extraction -> logistic regression -> P(struggle)
+//   Gameplay data (1 evaluation window) -> feature extraction -> MLP (7->16->1) / LogReg -> P(struggle)
 //
 // Model dilatih offline oleh Tools/ml/train_skill_model.py dari dataset yang ditulis
-// DDADataset (dda_dataset.csv). Target (label) = window BERIKUTNYA berat untuk pemain:
-// HP < 30%, damage besar (DamageScore < 0.15), atau pemain mati. Jadi model memprediksi
-// masa depan, berbeda dengan rule DDA yang hanya bereaksi pada window yang sudah lewat.
+// DDADataset (dda_dataset.csv), dievaluasi ketat dengan 5-Fold Group Cross-Validation per run.
 // Bobot disimpan di Assets/Resources/SkillModel.json. Jika file tidak ada / fitur tidak cocok,
 // model dianggap tidak tersedia dan AI Director hanya memakai rule (tidak ada nilai karangan).
 public static class SkillModel
@@ -23,6 +21,11 @@ public static class SkillModel
         public float[] std;
         public float[] weights;
         public float bias;
+        public int hidden_size;
+        public float[] w1;
+        public float[] b1;
+        public float[] w2;
+        public float b2;
         public float high = 0.65f;
         public float low = 0.25f;
         public int samples;
@@ -86,7 +89,17 @@ public static class SkillModel
             }
         }
         Model = d;
-        Status = string.Format("logreg {0} sampel / {1} run, test acc {2:0.00} (baseline {3:0.00}), AUC {4:0.00}", d.samples, d.runs, d.test_accuracy, d.baseline_accuracy, d.test_auc);
+        string arch = HasMlp(d) ? string.Format("MLP {0}->{1}->1", FeatureNames.Length, d.hidden_size) : "logreg";
+        Status = string.Format("{0} {1} sampel / {2} run, CV acc {3:0.000} (baseline {4:0.000}), AUC {5:0.000}",
+            arch, d.samples, d.runs, d.test_accuracy, d.baseline_accuracy, d.test_auc);
+    }
+
+    private static bool HasMlp(Data d)
+    {
+        return d != null && d.hidden_size > 0
+            && d.w1 != null && d.w1.Length == FeatureNames.Length * d.hidden_size
+            && d.b1 != null && d.b1.Length == d.hidden_size
+            && d.w2 != null && d.w2.Length == d.hidden_size;
     }
 
     public static float[] Features(float health, float kill, float damage, float accuracy, float hpLost, float duration, float difficulty)
@@ -94,12 +107,31 @@ public static class SkillModel
         return new[] { health, kill, damage, accuracy, hpLost, duration / AIDirector.MaxWindow, difficulty };
     }
 
-    // P(window berikutnya berat untuk pemain). -1 jika model tidak tersedia.
+    // P(struggle / butuh adaptasi DDA). -1 jika model tidak tersedia.
     public static float Predict(float[] x)
     {
         Load();
         if (Model == null || x == null || x.Length != FeatureNames.Length)
             return -1f;
+        if (HasMlp(Model))
+        {
+            int d = FeatureNames.Length;
+            int h = Model.hidden_size;
+            float outZ = Model.b2;
+            for (int j = 0; j < h; j++)
+            {
+                float sum = Model.b1[j];
+                for (int i = 0; i < d; i++)
+                {
+                    float s = Model.std[i] > 1e-6f ? Model.std[i] : 1f;
+                    float xn = (x[i] - Model.mean[i]) / s;
+                    sum += xn * Model.w1[i * h + j];
+                }
+                if (sum > 0f)
+                    outZ += sum * Model.w2[j];
+            }
+            return 1f / (1f + Mathf.Exp(-outZ));
+        }
         float z = Model.bias;
         for (int i = 0; i < x.Length; i++)
         {
