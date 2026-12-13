@@ -76,7 +76,7 @@ public class DirectorHUD : MonoBehaviour
     private void DrawCompactPanel(AIDirector d)
     {
         float w = 345f;
-        float h = 425f;
+        float h = 485f;
         Rect r = new Rect(BadgeOffset.x, BadgeOffset.y + 50f, w, h);
         Color accent = StanceColor(TacticsDirector.Stance);
         DrawShadedCard(r, accent, new Color(0.09f, 0.07f, 0.16f, 0.93f), 3f);
@@ -143,6 +143,21 @@ public class DirectorHUD : MonoBehaviour
             if (line.Length > 62) line = line.Substring(0, 59) + "...";
             GUI.Label(new Rect(x, y, cw, 28f), line, small);
             y += 26f;
+        }
+
+        // Log perubahan state musuh (AILog), baris terbaru di bawah
+        Fill(new Rect(x, y, cw, 1f), new Color(1f, 1f, 1f, 0.12f));
+        y += 4f;
+        GUI.Label(new Rect(x, y, cw, 16f), "<b>STATE LOG</b>", small);
+        y += 16f;
+        if (AILog.Recent.Count == 0)
+            GUI.Label(new Rect(x, y, cw, 16f), "<i>belum ada perubahan state</i>", small);
+        for (int i = 0; i < AILog.Recent.Count; i++)
+        {
+            string line = AILog.Recent[i];
+            if (line.Length > 56) line = line.Substring(0, 53) + "...";
+            GUI.Label(new Rect(x, y, cw, 16f), line, small);
+            y += 15f;
         }
 
         // Hotkey footer

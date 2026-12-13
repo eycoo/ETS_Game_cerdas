@@ -41,6 +41,9 @@ public abstract class EnemyBase : MonoBehaviour
     public virtual bool IsTargetable => !isDead && !IsSpawning;
     public abstract string AITechnique { get; }
     public abstract string AIState { get; }
+    // State yang dicatat AILog. Musuh yang AIState-nya berisi fase animasi (misalnya lompatan slime)
+    // meng-override ini supaya log hanya berisi perubahan keputusan.
+    protected virtual string LoggedState => AIState;
     public virtual Color AIColor => new Color(0.6f, 0.9f, 1f);
 
     public Perception Perception { get; private set; }
@@ -72,15 +75,20 @@ public abstract class EnemyBase : MonoBehaviour
     private int burnLevel;
     private float squash;
     private Vector3 baseVisualScale = Vector3.one;
+    private static int nextDebugId;
+    private int debugId;
+    private string lastStateKey;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
         Active.Clear();
+        nextDebugId = 0;
     }
 
     protected virtual void Awake()
     {
+        debugId = ++nextDebugId;
         rb = GetComponent<Rigidbody>();
         if (visualRoot == null)
             visualRoot = transform;
@@ -208,10 +216,34 @@ public abstract class EnemyBase : MonoBehaviour
         }
 
         Think(Time.deltaTime);
+        TrackStateChange();
         TouchDamage();
     }
 
     protected abstract void Think(float dt);
+
+    // Log perubahan state (AI Debug): hanya mencatat saat nama state berganti, dan hanya
+    // selama AI Vision menyala supaya permainan biasa tidak membuat string tiap frame.
+    private void TrackStateChange()
+    {
+        if (!AIDebugDraw.Enabled)
+        {
+            lastStateKey = null;
+            return;
+        }
+        string state = LoggedState;
+        string key = AILog.StateKey(state);
+        if (key == lastStateKey)
+            return;
+        string from = lastStateKey;
+        lastStateKey = key;
+        if (from == null)
+            return;
+        string reason = state.Length > key.Length ? state.Substring(key.Length).Trim().Trim('(', ')') : "";
+        if (reason.Length == 0 && Perception != null)
+            reason = Perception.CanSee ? "melihat Capy" : Perception.State.ToString();
+        AILog.StateChange(displayName + " #" + debugId, from, key, reason);
+    }
 
     protected virtual void ConfigurePerception(Perception p)
     {

@@ -37,6 +37,8 @@ public class SlimeAI : EnemyBase
 
     public override string AITechnique => "STEERING";
     public override string AIState => state.ToString().ToUpper() + (Perception.HasMemory ? "  seek+separate" : "  wander");
+    // Log state: arah keputusan steering, bukan fase lompatan (IDLE/SQUASH/HOP/LAND).
+    protected override string LoggedState => Perception.HasMemory ? "SEEK  (seek+separate ke Capy)" : "WANDER  (tidak tahu posisi Capy)";
     public override Color AIColor => new Color(0.55f, 1f, 0.45f);
 
     // DDA -> Game AI: jeda antar lompatan lebih pendek.

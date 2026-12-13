@@ -1,6 +1,8 @@
 # Capy Conquest
 
-Game aksi *roguelite* 3D untuk ETS Game Cerdas. Pemain mengendalikan **Capy**, capybara berpedang dengan jeruk di kepala, yang menaklukkan lima ruangan dungeon untuk merebut kembali **Golden Yuzu** dari **Golem King**. Setiap jenis musuh memakai teknik AI yang berbeda dari materi kuliah, dan semuanya bisa diperlihatkan langsung di dalam game lewat mode **AI Vision** (tombol `V`).
+Game aksi *roguelite* 3D untuk ETS dan final project (EAS) Game Cerdas. Pemain mengendalikan **Capy**, capybara berpedang dengan jeruk di kepala, yang menaklukkan enam ruangan dungeon untuk merebut kembali **Golden Yuzu** dari **Golem King**. Setiap jenis musuh memakai teknik AI yang berbeda dari materi kuliah, sedangkan **AI Director** membaca performa pemain lalu mengatur tingkat kesulitan, layout ruangan dan gelombang musuh (PCG), serta taktik musuh. Semuanya bisa diperlihatkan langsung di dalam game lewat mode **AI Vision** (tombol `V`).
+
+Dokumentasi final project (peta requirement, arsitektur AI, skenario uji, hasil evaluasi, dan alur presentasi UAS) ada di [`Panduan_EAS_CapyConquest.md`](Panduan_EAS_CapyConquest.md).
 
 ![Menu utama](img/01_main_menu.png)
 
@@ -8,8 +10,12 @@ Game aksi *roguelite* 3D untuk ETS Game Cerdas. Pemain mengendalikan **Capy**, c
 
 | File | Isi |
 |---|---|
-| `Assets/`, `Packages/`, `ProjectSettings/` | Project Unity lengkap (Unity 6000.6.0f1, URP). |
-| `Panduan_Presentasi_CapyConquest.md` | Naskah demo untuk Farras, Mumtaz, dan Kayla. |
+| `Assets/`, `Packages/`, `ProjectSettings/` | Project Unity lengkap (Unity 6000.6.3f1, URP). |
+| `Panduan_EAS_CapyConquest.md` | Dokumentasi final project dan alur presentasi UAS. |
+| `Panduan_Presentasi_CapyConquest.md` | Naskah demo ETS untuk Farras, Mumtaz, dan Kayla. |
+| `Naskah_*.md`, `Panduan_Tugas14_MLAgents.md` | Naskah video progress EAS dan tugas ML-Agents. |
+| `Docs/eas_report/` | Laporan eksperimen DDA ON vs OFF beserta grafiknya. |
+| `Tools/` | Script Python untuk melatih model ML, membuat laporan, dan training ML-Agents. |
 | `img/` | Screenshot dari game (semua diambil dari Play Mode). |
 
 Build Windows (`CapyConquest.exe`) dan file zip tidak disimpan di repo (diabaikan lewat `.gitignore`). Buat sendiri dengan menu **Capy Conquest → 3. Build Windows Player**.
@@ -40,8 +46,11 @@ Ditambah beberapa ciri dari game populer lain:
 3. **Ruang 2 Skeleton Barracks**: skeleton pedang dan pemanah. Hadiah: **peti harta** (satu skill gratis).
 4. **Ruang 3 Wizard Library**: wizard yang teleport, memanggil slime, dan menembak orb sihir.
 5. **Ruang 4 Bat Cave**: kawanan kelelawar mata. Hadiah: **onsen** (pemandian air panas, darah penuh).
-6. **Ruang 5 Golem Throne**: boss **Golem King** dengan intro sinematik dan dua fase.
-7. Ambil **Golden Yuzu** yang jatuh dari boss untuk menang. Layar kemenangan menampilkan waktu, rank (S/A/B/C), dan rekor waktu terbaik.
+6. **Ruang 5 Goblin Mines**: Goblin Raider, Goblin Bomber, dan mini-boss **Goblin Chief**.
+7. **Ruang 6 Golem Throne**: boss **Golem King** dengan intro sinematik dan dua fase.
+8. Ambil **Golden Yuzu** yang jatuh dari boss untuk menang. Layar kemenangan menampilkan waktu, rank (S/A/B/C), dan rekor waktu terbaik. Jika HP Capy habis, permainan kalah dan bisa diulang dari menu.
+
+Layout cover di Ruang 1 sampai 5 dan isi setiap gelombang musuh disusun ulang oleh PCG setiap permainan (seed baru), mengikuti nilai difficulty dari AI Director.
 
 | | |
 |---|---|
@@ -69,16 +78,22 @@ Ditambah beberapa ciri dari game populer lain:
 | `F2` | Kalahkan semua musuh di ruangan |
 | `F3` | Langsung naik level |
 | `F4` | Lompat ke ruangan berikutnya |
+| `F5` / `F6` | Turunkan / naikkan difficulty D sebesar 0,15 |
+| `F7` | DDA on/off (OFF = D terkunci 1,00) |
+| `F8` | Model ML on/off (rule DDA tetap berjalan) |
 
 ## Teknik AI per musuh
 
 | Musuh | Teknik AI | Cara kerja singkat | File kode |
 |---|---|---|---|
 | Slime | **Steering behavior** | Saat akan melompat, arah lompatan = Seek ke Capy + Separation dari slime lain + sedikit Wander (dijumlah dengan bobot). | `Scripts/Enemies/SlimeAI.cs`, `Scripts/AI/Steering.cs` |
-| Skeleton | **Finite State Machine + A\*** | State Patrol, Chase, WindUp, Attack, Recover. Jika Capy terlihat ia jalan lurus; jika terhalang ia meminta jalur A\* dari grid ruangan. | `Scripts/Enemies/SkeletonAI.cs`, `Scripts/AI/Pathfinding/NavGrid.cs` |
+| Skeleton | **Finite State Machine + Perception + A\*** | State Patrol, Investigate, Chase, WindUp, Attack, Recover, Search, Hold, Flee. Jika Capy terlihat ia jalan lurus; jika terhalang ia meminta jalur A\* dari grid ruangan. Hold (menunggu *attack token*) dan Flee dipakai sesuai stance dari AI Director. | `Scripts/Enemies/SkeletonAI.cs`, `Scripts/AI/Pathfinding/NavGrid.cs` |
 | Skeleton Archer | **FSM + A\*** | Reposition, Aim (garis laser merah), Shoot, Cooldown, Retreat. Posisi tembak dipilih dengan memberi skor pada sel grid (jarak ideal + garis pandang). | `Scripts/Enemies/SkeletonArcherAI.cs` |
 | Wizard | **Behavior Tree** | Selector berisi Sequence: sibuk? tunggu. Terlalu dekat? teleport. Pengikut kurang? summon slime. Capy terlihat? cast orb. Selain itu atur jarak. | `Scripts/Enemies/WizardAI.cs` |
 | Eye Bat | **Flocking (Boids)** | Separation, Alignment, Cohesion dari tetangga dalam radius, ditambah target berputar di sekitar Capy dan batas ruangan. Sesekali satu kelelawar menukik. | `Scripts/Enemies/BatAI.cs` |
+| Goblin Raider | **FSM + Perception + A\* + flanking** | Patrol, Chase, Hold, WindUp, Lunge, Recover, Flee. Meminta *attack token* sebelum menerjang, mengepung dari samping saat stance Aggressive, dan kabur saat HP rendah di stance Defensive atau Balanced. | `Scripts/Enemies/GoblinRaiderAI.cs` |
+| Goblin Bomber | **FSM + jarak taktis** | Reposition, WindUp, Cooldown, Retreat. Menjaga jarak menengah, mundur jika Capy terlalu dekat, lalu melempar bom melengkung dengan tanda bahaya merah di posisi Capy. | `Scripts/Enemies/GoblinBomberAI.cs` |
+| Goblin Chief | **Behavior Tree** (mini-boss) | Selector: Capy dekat → hammer slam, pengikut kurang → panggil Goblin Raider, jarak menengah → charge, selain itu kejar. | `Scripts/Enemies/GoblinChiefAI.cs` |
 | Golem King | **Behavior Tree dua fase** | Di bawah 50% HP ia marah (fase 2): lebih cepat, hantaman menimbulkan shockwave, muncul hujan batu. Charge yang menabrak tembok membuatnya pusing dan menerima damage 1,5x. | `Scripts/Enemies/GolemBossAI.cs` |
 | Autopilot (F10) | **Utility AI / context steering** | 16 arah gerak + pilihan "diam" diberi skor dari bahaya (musuh, proyektil, area merah, shockwave) dan tujuan (pintu, peti, onsen, Golden Yuzu). Pilihan dengan skor tertinggi dijalankan. | `Scripts/Player/AutoPilot.cs` |
 
@@ -96,6 +111,12 @@ Saat aktif, game menampilkan:
 - Garis tetangga kelelawar (flocking) dan arah tukikannya.
 - Radius deteksi dan jarak serang, arah charge Golem.
 - Skor 16 arah Autopilot (hijau = aman, merah = bahaya).
+- Debug PCG: jalur pintu (kuning), cover hasil PCG (hijau), titik spawn (biru), dan jarak spawn minimum (merah).
+- Panel **AI Director**: performa pemain, P(struggle) dari model ML, difficulty D, stance taktik, seed PCG, grafik D, log keputusan Director, dan **STATE LOG** berisi perubahan state musuh terbaru (misalnya `Skeleton #4  PATROL -> CHASE`). Selama AI Vision menyala, setiap perubahan state juga dicatat ke Console dengan awalan `[AI]`.
+
+## AI Director, PCG, dan DDA
+
+AI Director mengevaluasi setiap gelombang (maksimal 25 detik) dari HP, kecepatan membunuh, damage yang diterima, dan akurasi pemain, lalu menaikkan atau menurunkan difficulty D (0,75 sampai 1,50). Nilai D diterjemahkan oleh `DifficultyParams` menjadi stat musuh, budget dan jeda gelombang PCG, jumlah cover, jarak spawn, cooldown dan jarak pandang musuh, serta peluang drop yuzu, sedangkan `TacticsDirector` mengubah perilaku musuh lewat stance Defensive, Balanced, atau Aggressive. Model ML kecil (MLP) memprediksi kemungkinan pemain akan kesulitan sehingga Director bisa menurunkan D lebih awal. Rinciannya, beserta hasil eksperimen DDA ON vs OFF, ada di [`Panduan_EAS_CapyConquest.md`](Panduan_EAS_CapyConquest.md).
 
 ## Skill (17 jenis)
 
@@ -123,7 +144,7 @@ Penyeimbangan: dulu Sharp Sword dan Chill Vibes berlipat (1,25⁵ = 3,05x damage
 
 ## Tingkat kesulitan
 
-Tombol **MODE** di menu utama berganti antara EASY, NORMAL, dan HARD (tersimpan otomatis).
+Tombol **MODE** di menu utama berganti antara EASY, NORMAL, dan HARD (tersimpan otomatis). Mode ini adalah pengali dasar, lalu AI Director menyesuaikannya lagi selama permainan.
 
 | Mode | HP musuh | Damage musuh |
 |---|---|---|
@@ -134,6 +155,8 @@ Tombol **MODE** di menu utama berganti antara EASY, NORMAL, dan HARD (tersimpan 
 Pengali ini dikalikan lagi dengan pengali per ruangan: HP 1x, 1,6x, 2x, 2,6x dan damage 1x, 1,1x, 1,2x, 1,3x untuk Ruang 1 sampai 4. HP Golem King 3000 (Normal).
 
 ## Hasil pengujian
+
+Bagian ini berisi uji keseimbangan versi ETS. Hasil uji versi final (AI Test Lab dan eksperimen DDA ON vs OFF) ada di [`Panduan_EAS_CapyConquest.md`](Panduan_EAS_CapyConquest.md) dan `Docs/eas_report/report.md`.
 
 Semua angka di bawah diukur di Play Mode dengan Autopilot sebagai pemain dan mode Normal (skrip `Assets/Editor/CapyAutoTest.cs`). Waktu adalah waktu game, jadi tidak terpengaruh pengali kecepatan uji.
 
@@ -164,8 +187,10 @@ Catatan:
 ## Membuka project di Unity
 
 1. Clone repo ini (`git clone https://github.com/eycoo/ETS_Game_cerdas.git`), lalu di Unity Hub pilih **Add > Add project from disk** dan pilih folder hasil clone.
-2. Gunakan Unity **6000.6.0f1** (Unity 6). Import pertama butuh beberapa menit.
+2. Gunakan Unity **6000.6.3f1** (Unity 6). Import pertama butuh beberapa menit.
 3. Buka scene `Assets/Scenes/MainMenu.unity`, lalu tekan Play.
+
+Menu utama juga punya tombol **AI TEST LAB** (uji AI otomatis) dan **ML-AGENTS RL** (scene `MLAgentArena`).
 
 Tekstur, ikon, suara, prefab, dan kedua scene dibuat ulang dari kode lewat menu **Capy Conquest** di editor. Model karakter diambil dari file FBX di `Assets/Art/Models` (lihat bagian Model karakter):
 
@@ -174,6 +199,11 @@ Tekstur, ikon, suara, prefab, dan kedua scene dibuat ulang dari kode lewat menu 
 | `1. Build All` | Membuat ulang seluruh tekstur, ikon, material, suara, musik, prefab, dan scene (sekitar 1 menit) |
 | `2. Rebuild Prefabs + Scenes only` | Setelah mengubah angka musuh, tata letak ruangan, atau model karakter |
 | `3. Build Windows Player` | Membuat `Build/CapyConquest/CapyConquest.exe` |
+| `4. Build PCG Props` | Membuat ulang prop cover yang dipakai PCG (`Resources/PCGLibrary.asset`) |
+| `5. Run AI Test Lab` | Menjalankan 12 uji AI otomatis |
+| `6. Run DDA Experiment (ON vs OFF)` | Menjalankan Autopilot dengan DDA ON dan OFF untuk laporan |
+| `7. Collect ML Dataset (extra runs)` | Menambah data latih model ML |
+| `8. Build ML-Agents Scene` dan `9. Assign Latest Trained .onnx` | Menyiapkan scene `MLAgentArena` dan memasang model hasil training |
 
 Perubahan di `Assets/Editor` (misalnya `CapyArt.cs`) baru terlihat setelah menu 2 dijalankan. Script game di `Assets/Scripts` langsung aktif tanpa rebuild. Jalankan menu saat tidak sedang Play Mode.
 
@@ -189,6 +219,8 @@ Model karakter berasal dari asset pack tim `CapyQuest_Assets` (dibuat prosedural
 | Wizard | `HexMage.fbx` |
 | Eye Bat | `Peeper.fbx` |
 | Golem King | `CrystalGolem.fbx` |
+| Goblin Raider, Goblin Bomber, Goblin Chief | `Goblin.obj`, `GoblinBomber.obj`, `GoblinChief.obj` |
+| Ruangan dan prop Goblin Mines | `Room_GoblinMines.obj` dan `Prop_*.obj` |
 | Skeleton Archer | Masih dari primitif Unity (tidak ada model pemanah) |
 
 Cara pemuatan:
@@ -203,16 +235,24 @@ Cara pemuatan:
 
 ```
 Assets/Scripts
-  AI/            Steering, NavGrid (A*), AIDebugDraw (AI Vision), BehaviorTree (modul P06 + CooldownGate)
+  AI/            Steering, NavGrid (A*), Perception + Noise, AIDebugDraw (AI Vision), AILog (log state),
+                 BehaviorTree (modul P06 + CooldownGate)
   Combat/        Projectile, LobProjectile (batu), Telegraph (tanda bahaya), Shockwave, OrbitYuzu
   Core/          GameManager, CameraRig, AudioManager, VFX, CapyInput, GameDatabase
-  Enemies/       EnemyBase, SlimeAI, SkeletonAI, SkeletonArcherAI, WizardAI, BatAI, GolemBossAI
+  Director/      AIDirector (DDA), DifficultyParams, TacticsDirector (stance), DirectorHUD (panel)
+  Enemies/       EnemyBase, Slime, Skeleton, SkeletonArcher, Wizard, Bat, GoblinRaider, GoblinBomber,
+                 GoblinChief, GolemBoss
   Level/         RoomController, Door, XPGem, YuzuPickup, TreasureChest, HotSpring, GoldenYuzu, dekorasi
+  ML/            SkillModel (inferensi MLP), DDADataset (pengumpul data latih)
+  MLAgents/      CapyMLAgent (PPO), MLAgentHUD, MLArenaHazard
+  PCG/           RoomGenerator (layout + validasi BFS), WaveComposer, LootGenerator, PCGLibrary
   Player/        PlayerController, PlayerHealth, PlayerCombat, PlayerVisual, PlayerStats, AutoPilot
+  Testing/       AITestLab (12 uji AI otomatis)
   UI/            GameUI (HUD dan panel), WorldUI (angka damage, bar, label AI), MainMenuController
   Upgrades/      UpgradeLibrary (17 skill)
-Assets/Editor    Builder aset, prefab, scene, uji otomatis, setting import FBX (CapyModelImport)
-Assets/Art/Models  Model karakter FBX dari CapyQuest_Assets
+Assets/Editor    Builder aset, prefab, scene, uji otomatis, eksperimen DDA, setting import FBX
+Assets/Art/Models  Model karakter (FBX dari CapyQuest_Assets, OBJ untuk Goblin dan prop Goblin Mines)
+Assets/MLModels    CapyCollector.onnx hasil training ML-Agents
 ```
 
 ## Kredit
